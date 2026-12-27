@@ -39,6 +39,7 @@
 
   function buildScopedCss(selectors) {
     const seg = selectors.CAPTION_SEGMENT;
+    const win = selectors.CAPTION_WINDOW || '.caption-window';
     return [
       `html[data-margotint-enabled="true"][data-margotint-outline="true"] ${seg} {`,
       '  -webkit-text-stroke-width: var(--mt-outline-width, 1.5px) !important;',
@@ -49,6 +50,26 @@
       `html[data-margotint-enabled="true"][data-margotint-outline="false"] ${seg} {`,
       '  -webkit-text-stroke-width: 0px !important;',
       '  text-shadow: none !important;',
+      '}',
+      `html[data-margotint-enabled="true"][data-margotint-bg="on"] ${win} {`,
+      '  background: transparent !important;',
+      '  background-color: transparent !important;',
+      '}',
+      `html[data-margotint-enabled="true"][data-margotint-bg="on"] ${seg} {`,
+      '  background: rgba(0, 0, 0, 0.78) !important;',
+      '  background-color: rgba(0, 0, 0, 0.78) !important;',
+      '  border-radius: 10px !important;',
+      '  padding: 0.14em 0.45em !important;',
+      '  line-height: 1.4 !important;',
+      '  box-decoration-break: clone !important;',
+      '  -webkit-box-decoration-break: clone !important;',
+      '}',
+      `html[data-margotint-enabled="true"][data-margotint-bg="off"] ${win},`,
+      `html[data-margotint-enabled="true"][data-margotint-bg="off"] ${seg} {`,
+      '  background: transparent !important;',
+      '  background-color: transparent !important;',
+      '  border-radius: 0 !important;',
+      '  padding: 0 !important;',
       '}'
     ].join('\n');
   }
@@ -85,6 +106,7 @@
     if (!enabled) {
       rootEl.setAttribute('data-margotint-enabled', 'false');
       rootEl.removeAttribute('data-margotint-outline');
+      rootEl.removeAttribute('data-margotint-bg');
       rootEl.style.removeProperty('--mt-outline-width');
       rootEl.style.removeProperty('--mt-outline-color');
       return { applied: true, enabled: false };
@@ -92,11 +114,19 @@
 
     const outlineThicknessPx = sanitizeOutlineThickness(safe.outlineThicknessPx);
     const outlineColor = sanitizeOutlineColor(safe.outlineColor);
+    const roundedBackgroundEnabled =
+      typeof safe.roundedBackgroundEnabled === 'boolean'
+        ? safe.roundedBackgroundEnabled
+        : true;
 
     rootEl.setAttribute('data-margotint-enabled', 'true');
     rootEl.setAttribute(
       'data-margotint-outline',
       outlineThicknessPx > 0 ? 'true' : 'false'
+    );
+    rootEl.setAttribute(
+      'data-margotint-bg',
+      roundedBackgroundEnabled ? 'on' : 'off'
     );
     rootEl.style.setProperty('--mt-outline-width', `${outlineThicknessPx}px`);
     rootEl.style.setProperty('--mt-outline-color', outlineColor);
@@ -105,7 +135,8 @@
       applied: true,
       enabled: true,
       outlineThicknessPx,
-      outlineColor
+      outlineColor,
+      roundedBackgroundEnabled
     };
   }
 

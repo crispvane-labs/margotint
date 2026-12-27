@@ -111,6 +111,30 @@ test('captionStyler rejects malicious CSS injection strings and cleans up when d
   captionStyler.applyCaptionSettings(doc, { enabled: false });
   assert.equal(doc.documentElement.getAttribute('data-margotint-enabled'), 'false');
   assert.equal(doc.documentElement.getAttribute('data-margotint-outline'), null);
+  assert.equal(doc.documentElement.getAttribute('data-margotint-bg'), null);
   assert.equal(doc.documentElement.style.getPropertyValue('--mt-outline-width'), '');
   assert.equal(doc.documentElement.style.getPropertyValue('--mt-outline-color'), '');
+});
+
+test('captionStyler toggles rounded-corner background rectangle on and off cleanly', () => {
+  const { selectors, captionStyler } = loadContentStyler();
+  const doc = createFakeDocument();
+
+  const onRes = captionStyler.applyCaptionSettings(doc, {
+    enabled: true,
+    roundedBackgroundEnabled: true
+  });
+  assert.equal(onRes.roundedBackgroundEnabled, true);
+  assert.equal(doc.documentElement.getAttribute('data-margotint-bg'), 'on');
+
+  const styleEl = doc.getElementById(selectors.STYLE_ELEMENT_ID);
+  assert.match(styleEl.textContent, /border-radius:\s*10px\s*!important/);
+  assert.match(styleEl.textContent, /data-margotint-bg="off"/);
+
+  const offRes = captionStyler.applyCaptionSettings(doc, {
+    enabled: true,
+    roundedBackgroundEnabled: false
+  });
+  assert.equal(offRes.roundedBackgroundEnabled, false);
+  assert.equal(doc.documentElement.getAttribute('data-margotint-bg'), 'off');
 });

@@ -38,6 +38,7 @@ const btnOutlineIncrease = document.getElementById('btn-outline-increase');
 const outlineColorPicker = document.getElementById('outline-color-picker');
 const outlineColorHex = document.getElementById('outline-color-hex');
 const outlinePresetsContainer = document.getElementById('outline-presets');
+const btnToggleRoundedBg = document.getElementById('btn-toggle-rounded-bg');
 let presetButtons = [];
 
 const themeButtons = Array.from(document.querySelectorAll('[data-theme-choice]'));
@@ -153,6 +154,12 @@ function renderSettings() {
   );
 
   setButtonActiveState(
+    btnToggleRoundedBg,
+    currentSettings.roundedBackgroundEnabled,
+    currentSettings.roundedBackgroundEnabled ? 'On' : 'Off'
+  );
+
+  setButtonActiveState(
     btnToggleQuickControls,
     currentSettings.showOnPlayerQuickControls,
     currentSettings.showOnPlayerQuickControls ? 'Enabled' : 'Hidden'
@@ -258,6 +265,19 @@ async function init() {
     currentSettings = await saveSettings({
       outlineColor: outlineColorPicker.value
     });
+    renderSettings();
+  });
+
+  btnToggleRoundedBg.addEventListener('click', async () => {
+    currentSettings = await saveSettings({
+      roundedBackgroundEnabled: !currentSettings.roundedBackgroundEnabled
+    });
+    renderSettings();
+  });
+
+  chrome?.storage?.onChanged.addListener((changes, areaName) => {
+    if (areaName !== 'local' || !changes.margotint_settings_v1?.newValue) return;
+    currentSettings = changes.margotint_settings_v1.newValue;
     renderSettings();
   });
 
