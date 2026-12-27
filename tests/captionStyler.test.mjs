@@ -132,7 +132,7 @@ test('captionStyler toggles rounded-corner background rectangle on and off clean
   assert.equal(doc.documentElement.getAttribute('data-margotint-bg'), 'on');
 
   const styleEl = doc.getElementById(selectors.STYLE_ELEMENT_ID);
-  assert.match(styleEl.textContent, /border-radius:\s*10px\s*!important/);
+  assert.match(styleEl.textContent, /border-radius:\s*12px\s*!important/);
   assert.match(styleEl.textContent, /data-margotint-bg="off"/);
 
   const offRes = captionStyler.applyCaptionSettings(doc, {

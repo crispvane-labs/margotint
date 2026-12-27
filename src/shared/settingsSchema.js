@@ -25,12 +25,20 @@ export const LIMITS = Object.freeze({
   FONT_SIZE_STEP_PX: 4
 });
 
+export const DEFAULT_CAPTION_BOX = Object.freeze({
+  leftPct: 0.15,
+  topPct: 0.72,
+  widthPct: 0.7,
+  heightPct: 0.22
+});
+
 export const DEFAULT_SETTINGS = Object.freeze({
   schemaVersion: 1,
   enabled: true,
   outlineThicknessPx: 1.5,
   outlineColor: '#000000',
   roundedBackgroundEnabled: true,
+  captionBox: DEFAULT_CAPTION_BOX,
   fontSizePx: null, // null = YouTube default until user presses + or -
   showOnPlayerQuickControls: true,
   themeMode: 'auto'
@@ -67,6 +75,40 @@ export function sanitizeHexColor(value, fallback = DEFAULT_SETTINGS.outlineColor
     return fallback;
   }
   return trimmed.toUpperCase();
+}
+
+/**
+ * Validate and clamp normalized captionBox geometry strictly inside [0, 1].
+ */
+export function sanitizeCaptionBox(raw) {
+  const input = raw && typeof raw === 'object' ? raw : {};
+  const minW = 0.15;
+  const minH = 0.08;
+
+  const widthPct = Number(
+    clampNumber(input.widthPct, minW, 1, DEFAULT_CAPTION_BOX.widthPct).toFixed(4)
+  );
+  const heightPct = Number(
+    clampNumber(input.heightPct, minH, 1, DEFAULT_CAPTION_BOX.heightPct).toFixed(4)
+  );
+  const leftPct = Number(
+    clampNumber(
+      input.leftPct,
+      0,
+      Math.max(0, 1 - widthPct),
+      Math.min(DEFAULT_CAPTION_BOX.leftPct, Math.max(0, 1 - widthPct))
+    ).toFixed(4)
+  );
+  const topPct = Number(
+    clampNumber(
+      input.topPct,
+      0,
+      Math.max(0, 1 - heightPct),
+      Math.min(DEFAULT_CAPTION_BOX.topPct, Math.max(0, 1 - heightPct))
+    ).toFixed(4)
+  );
+
+  return { leftPct, topPct, widthPct, heightPct };
 }
 
 /**
@@ -111,6 +153,7 @@ export function sanitizeSettings(raw) {
       typeof input.roundedBackgroundEnabled === 'boolean'
         ? input.roundedBackgroundEnabled
         : DEFAULT_SETTINGS.roundedBackgroundEnabled,
+    captionBox: sanitizeCaptionBox(input.captionBox),
     fontSizePx,
     showOnPlayerQuickControls:
       typeof input.showOnPlayerQuickControls === 'boolean'

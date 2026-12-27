@@ -5,6 +5,7 @@
  */
 
 import {
+  DEFAULT_CAPTION_BOX,
   DEFAULT_SETTINGS,
   LIMITS,
   OUTLINE_PRESET_COLORS,
@@ -44,6 +45,7 @@ const outlineColorPicker = document.getElementById('outline-color-picker');
 const outlineColorHex = document.getElementById('outline-color-hex');
 const outlinePresetsContainer = document.getElementById('outline-presets');
 const btnToggleRoundedBg = document.getElementById('btn-toggle-rounded-bg');
+const btnResetBox = document.getElementById('btn-reset-box');
 const fontSizeValue = document.getElementById('font-size-value');
 const btnFontDecrease = document.getElementById('btn-font-decrease');
 const btnFontIncrease = document.getElementById('btn-font-increase');
@@ -335,6 +337,14 @@ async function init() {
   btnToggleRoundedBg.addEventListener('click', async () => {
     currentSettings = await saveSettings({
       roundedBackgroundEnabled: !currentSettings.roundedBackgroundEnabled
+    });
+    renderSettings();
+  });
+
+  btnResetBox.addEventListener('click', async () => {
+    flashClickedConfirmation(btnResetBox);
+    currentSettings = await saveSettings({
+      captionBox: { ...DEFAULT_CAPTION_BOX }
     });
     renderSettings();
   });

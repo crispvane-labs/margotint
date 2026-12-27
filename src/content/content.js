@@ -12,11 +12,14 @@
   const bounds = root.__MARGOTINT__?.captionBounds;
   const styler = root.__MARGOTINT__?.captionStyler;
   const quickPill = root.__MARGOTINT__?.quickPill;
+  const resizableBox = root.__MARGOTINT__?.resizableBox;
   if (!styler || !bounds || !selectors) return;
 
   let latestSettings = {};
   let observedPlayer = null;
   let resizeObserver = null;
+  let captionMutationObserver = null;
+  let observedCaptionContainer = null;
   let currentMaxFontSizePx = bounds.BOUNDS.FALLBACK_MAX_FONT_SIZE_PX;
   let lastPlayerWidth = 0;
   let lastPlayerHeight = 0;
@@ -78,15 +81,48 @@
     }
   }
 
+  function attachCaptionObserver(player) {
+    if (!player || typeof MutationObserver !== 'function') return;
+    const container =
+      player.querySelector(selectors.CAPTION_WINDOW_CONTAINER) || player;
+    if (container === observedCaptionContainer) return;
+
+    if (captionMutationObserver) {
+      captionMutationObserver.disconnect();
+      captionMutationObserver = null;
+    }
+
+    observedCaptionContainer = container;
+    captionMutationObserver = new MutationObserver(() => {
+      if (resizableBox) {
+        resizableBox.syncResizableBox(document, player, latestSettings, {
+          onCommit: (nextBox) => persistPartialSettings({ captionBox: nextBox })
+        });
+      }
+    });
+    captionMutationObserver.observe(container, {
+      childList: true,
+      subtree: true,
+      characterData: true
+    });
+  }
+
   function applyCurrent() {
     measurePlayerBounds();
+    const player = findActivePlayer();
     const applied = styler.applyCaptionSettings(document, latestSettings, {
       maxFontSizePx: currentMaxFontSizePx
     });
+    if (resizableBox) {
+      resizableBox.syncResizableBox(document, player, latestSettings, {
+        onCommit: (nextBox) => persistPartialSettings({ captionBox: nextBox })
+      });
+    }
+    attachCaptionObserver(player);
     if (quickPill) {
       quickPill.syncQuickPill(
         document,
-        findActivePlayer(),
+        player,
         latestSettings,
         {
           playerWidth: lastPlayerWidth,
