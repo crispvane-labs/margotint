@@ -34,6 +34,7 @@
         "src/content/selectors.js",
         "src/content/captionBounds.js",
         "src/content/captionStyler.js",
+        "src/content/quickPill.js",
         "src/content/content.js"
       ],
       "run_at": "document_idle"

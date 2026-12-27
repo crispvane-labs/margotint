@@ -11,6 +11,7 @@
   const selectors = root.__MARGOTINT__?.selectors;
   const bounds = root.__MARGOTINT__?.captionBounds;
   const styler = root.__MARGOTINT__?.captionStyler;
+  const quickPill = root.__MARGOTINT__?.quickPill;
   if (!styler || !bounds || !selectors) return;
 
   let latestSettings = {};
@@ -50,11 +51,54 @@
     currentMaxFontSizePx = bounds.BOUNDS.FALLBACK_MAX_FONT_SIZE_PX;
   }
 
+  function persistPartialSettings(partial) {
+    const next = { ...(latestSettings || {}), ...partial };
+    latestSettings = next;
+    applyCurrent();
+    if (chrome?.storage?.local) {
+      chrome.storage.local.set({ [STORAGE_KEY]: next });
+    }
+  }
+
+  function handleQuickPillAction(action) {
+    if (action === 'toggle-bg') {
+      const currentBg = latestSettings?.roundedBackgroundEnabled !== false;
+      persistPartialSettings({ roundedBackgroundEnabled: !currentBg });
+      return;
+    }
+
+    if (action === 'font-increase' || action === 'font-decrease') {
+      const direction = action === 'font-increase' ? 1 : -1;
+      const stepped = bounds.stepFontSizePx(
+        latestSettings?.fontSizePx,
+        direction,
+        currentMaxFontSizePx
+      );
+      persistPartialSettings({ fontSizePx: stepped.effectivePx });
+    }
+  }
+
   function applyCurrent() {
     measurePlayerBounds();
-    return styler.applyCaptionSettings(document, latestSettings, {
+    const applied = styler.applyCaptionSettings(document, latestSettings, {
       maxFontSizePx: currentMaxFontSizePx
     });
+    if (quickPill) {
+      quickPill.syncQuickPill(
+        document,
+        findActivePlayer(),
+        latestSettings,
+        {
+          playerWidth: lastPlayerWidth,
+          playerHeight: lastPlayerHeight,
+          effectiveFontSizePx: applied.effectiveFontSizePx ?? null,
+          atMinFontSize: Boolean(applied.atMinFontSize),
+          atMaxFontSize: Boolean(applied.atMaxFontSize)
+        },
+        handleQuickPillAction
+      );
+    }
+    return applied;
   }
 
   function attachPlayerObserver() {
