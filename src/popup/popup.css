@@ -266,6 +266,10 @@ body {
   flex: 1 1 auto;
 }
 
+.font-stepper-group {
+  margin-top: 8px;
+}
+
 /* Search input & Help items */
 .search-box-wrap {
   margin-bottom: 10px;

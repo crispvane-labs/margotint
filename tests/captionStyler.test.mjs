@@ -11,7 +11,11 @@ function loadContentStyler() {
   sandbox.globalThis = sandbox;
   const ctx = vm.createContext(sandbox);
 
-  for (const rel of ['src/content/selectors.js', 'src/content/captionStyler.js']) {
+  for (const rel of [
+    'src/content/selectors.js',
+    'src/content/captionBounds.js',
+    'src/content/captionStyler.js'
+  ]) {
     const code = fs.readFileSync(path.join(ROOT, rel), 'utf8');
     vm.runInContext(code, ctx, { filename: rel });
   }
@@ -137,4 +141,37 @@ test('captionStyler toggles rounded-corner background rectangle on and off clean
   });
   assert.equal(offRes.roundedBackgroundEnabled, false);
   assert.equal(doc.documentElement.getAttribute('data-margotint-bg'), 'off');
+});
+
+test('captionStyler clamps custom font size to frame max and readability floor and resets on null', () => {
+  const { captionStyler } = loadContentStyler();
+  const doc = createFakeDocument();
+
+  const maxed = captionStyler.applyCaptionSettings(
+    doc,
+    { enabled: true, fontSizePx: 100 },
+    { maxFontSizePx: 44 }
+  );
+  assert.equal(maxed.effectiveFontSizePx, 44);
+  assert.equal(maxed.atMaxFontSize, true);
+  assert.equal(doc.documentElement.getAttribute('data-margotint-fontsize'), 'custom');
+  assert.equal(doc.documentElement.style.getPropertyValue('--mt-font-size'), '44px');
+
+  const floored = captionStyler.applyCaptionSettings(
+    doc,
+    { enabled: true, fontSizePx: 6 },
+    { maxFontSizePx: 44 }
+  );
+  assert.equal(floored.effectiveFontSizePx, 14);
+  assert.equal(floored.atMinFontSize, true);
+  assert.equal(doc.documentElement.style.getPropertyValue('--mt-font-size'), '14px');
+
+  const reset = captionStyler.applyCaptionSettings(
+    doc,
+    { enabled: true, fontSizePx: null },
+    { maxFontSizePx: 44 }
+  );
+  assert.equal(reset.effectiveFontSizePx, null);
+  assert.equal(doc.documentElement.getAttribute('data-margotint-fontsize'), null);
+  assert.equal(doc.documentElement.style.getPropertyValue('--mt-font-size'), '');
 });

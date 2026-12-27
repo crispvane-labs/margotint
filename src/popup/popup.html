@@ -134,9 +134,41 @@
       </div>
 
       <div class="control-card">
+        <div class="control-row">
+          <span class="control-label">Caption Font Size</span>
+          <span id="font-size-value" class="value-badge" aria-live="polite">Default</span>
+        </div>
+        <div class="button-group font-stepper-group">
+          <button
+            type="button"
+            id="btn-font-decrease"
+            class="btn"
+            data-base-label="− Smaller"
+            aria-label="Decrease caption font size"
+          >− Smaller</button>
+          <button
+            type="button"
+            id="btn-font-increase"
+            class="btn"
+            data-base-label="+ Larger"
+            aria-label="Increase caption font size"
+          >+ Larger</button>
+          <button
+            type="button"
+            id="btn-font-reset"
+            class="btn"
+            data-base-label="Auto Size"
+            aria-label="Reset caption font size to YouTube default"
+          >Auto Size</button>
+        </div>
+        <p id="font-bounds-note" class="body-text" aria-live="polite">
+          Range: 14 px (readability min) – 48 px (frame max).
+        </p>
+      </div>
+
+      <div class="control-card">
         <h3 class="subsection-heading">Upcoming Feature Slices</h3>
         <ul class="feature-list">
-          <li>Slice 4: Frame-clamped − / + font-size buttons</li>
           <li>Slice 5: Optional on-player quick-control strip</li>
         </ul>
       </div>

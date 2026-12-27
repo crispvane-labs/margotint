@@ -18,6 +18,11 @@ const systemDarkQuery = window.matchMedia('(prefers-color-scheme: dark)');
 let currentSettings = { ...DEFAULT_SETTINGS };
 let activePrimaryView = 'controls'; // 'controls' | 'help'
 let settingsOpen = false;
+let liveFrameBounds = {
+  minFontSizePx: LIMITS.MIN_FONT_SIZE_PX,
+  maxFontSizePx: 48,
+  syncedFromYouTube: false
+};
 
 // Elements
 const navControls = document.getElementById('nav-controls');
@@ -39,6 +44,11 @@ const outlineColorPicker = document.getElementById('outline-color-picker');
 const outlineColorHex = document.getElementById('outline-color-hex');
 const outlinePresetsContainer = document.getElementById('outline-presets');
 const btnToggleRoundedBg = document.getElementById('btn-toggle-rounded-bg');
+const fontSizeValue = document.getElementById('font-size-value');
+const btnFontDecrease = document.getElementById('btn-font-decrease');
+const btnFontIncrease = document.getElementById('btn-font-increase');
+const btnFontReset = document.getElementById('btn-font-reset');
+const fontBoundsNote = document.getElementById('font-bounds-note');
 let presetButtons = [];
 
 const themeButtons = Array.from(document.querySelectorAll('[data-theme-choice]'));
@@ -190,6 +200,60 @@ function renderSettings() {
   statusSummary.textContent = currentSettings.enabled
     ? `Styling active — Outline ${thickness.toFixed(1)}px (${currentSettings.outlineColor}), Rounded BG: ${currentSettings.roundedBackgroundEnabled ? 'On' : 'Off'}.`
     : 'Styling paused — native YouTube captions shown.';
+
+  // Font size stepper & live frame bounds
+  const minPx = liveFrameBounds.minFontSizePx;
+  const maxPx = liveFrameBounds.maxFontSizePx;
+  const rawSize = currentSettings.fontSizePx;
+  const effectiveSize =
+    typeof rawSize === 'number'
+      ? Math.max(minPx, Math.min(maxPx, rawSize))
+      : null;
+
+  fontSizeValue.textContent =
+    effectiveSize !== null ? `${effectiveSize} px` : 'Default';
+
+  btnFontDecrease.disabled = effectiveSize !== null && effectiveSize <= minPx;
+  btnFontIncrease.disabled = effectiveSize !== null && effectiveSize >= maxPx;
+  setButtonActiveState(btnFontReset, effectiveSize === null, 'Auto Size');
+
+  const sourceLabel = liveFrameBounds.syncedFromYouTube
+    ? 'current video frame max'
+    : 'default frame max — open YouTube to sync live limit';
+  if (effectiveSize !== null && effectiveSize <= minPx) {
+    fontBoundsNote.textContent = `Readability min reached (${minPx} px). Max: ${maxPx} px (${sourceLabel}).`;
+  } else if (effectiveSize !== null && effectiveSize >= maxPx) {
+    fontBoundsNote.textContent = `Video frame max reached (${maxPx} px). Min: ${minPx} px (readability floor).`;
+  } else {
+    fontBoundsNote.textContent = `Range: ${minPx} px (readability min) – ${maxPx} px (${sourceLabel}).`;
+  }
+}
+
+/**
+ * Query active YouTube tab for live video window frame font bounds.
+ */
+async function syncLiveYouTubeBounds() {
+  if (!chrome?.tabs?.query || !chrome?.tabs?.sendMessage) return;
+  try {
+    const [activeTab] = await chrome.tabs.query({
+      active: true,
+      currentWindow: true
+    });
+    if (!activeTab?.id) return;
+    const response = await chrome.tabs.sendMessage(activeTab.id, {
+      type: 'MARGOTINT_GET_BOUNDS'
+    });
+    if (response && typeof response.maxFontSizePx === 'number') {
+      liveFrameBounds = {
+        minFontSizePx: response.minFontSizePx ?? LIMITS.MIN_FONT_SIZE_PX,
+        maxFontSizePx: response.maxFontSizePx,
+        syncedFromYouTube: true
+      };
+      renderSettings();
+    }
+  } catch {
+    // Active tab is not a YouTube page or content script not yet attached
+  }
 }
 
 /**
@@ -274,6 +338,38 @@ async function init() {
     });
     renderSettings();
   });
+
+  const stepFontSize = async (direction) => {
+    const minPx = liveFrameBounds.minFontSizePx;
+    const maxPx = liveFrameBounds.maxFontSizePx;
+    const base =
+      typeof currentSettings.fontSizePx === 'number'
+        ? Math.max(minPx, Math.min(maxPx, currentSettings.fontSizePx))
+        : Math.min(maxPx, 24);
+    const next = Math.max(
+      minPx,
+      Math.min(maxPx, base + direction * LIMITS.FONT_SIZE_STEP_PX)
+    );
+    currentSettings = await saveSettings({ fontSizePx: next });
+    renderSettings();
+  };
+
+  btnFontDecrease.addEventListener('click', async () => {
+    flashClickedConfirmation(btnFontDecrease);
+    await stepFontSize(-1);
+  });
+
+  btnFontIncrease.addEventListener('click', async () => {
+    flashClickedConfirmation(btnFontIncrease);
+    await stepFontSize(1);
+  });
+
+  btnFontReset.addEventListener('click', async () => {
+    currentSettings = await saveSettings({ fontSizePx: null });
+    renderSettings();
+  });
+
+  syncLiveYouTubeBounds();
 
   chrome?.storage?.onChanged.addListener((changes, areaName) => {
     if (areaName !== 'local' || !changes.margotint_settings_v1?.newValue) return;

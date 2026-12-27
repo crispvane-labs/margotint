@@ -70,6 +70,16 @@
       '  background-color: transparent !important;',
       '  border-radius: 0 !important;',
       '  padding: 0 !important;',
+      '}',
+      `html[data-margotint-enabled="true"][data-margotint-fontsize="custom"] ${seg} {`,
+      '  font-size: var(--mt-font-size) !important;',
+      '  max-width: 100% !important;',
+      '  overflow-wrap: break-word !important;',
+      '}',
+      `html[data-margotint-enabled="true"][data-margotint-fontsize="custom"] ${win} {`,
+      '  max-width: calc(100% - 24px) !important;',
+      '  max-height: calc(100% - 24px) !important;',
+      '  overflow: hidden !important;',
       '}'
     ].join('\n');
   }
@@ -92,13 +102,14 @@
     return styleEl;
   }
 
-  function applyCaptionSettings(doc, settings) {
+  function applyCaptionSettings(doc, settings, options) {
     if (!doc || !doc.documentElement) {
       return { applied: false };
     }
 
     const rootEl = doc.documentElement;
     const safe = settings && typeof settings === 'object' ? settings : {};
+    const opts = options && typeof options === 'object' ? options : {};
     const enabled = safe.enabled !== false;
 
     ensureStyleElement(doc);
@@ -107,8 +118,10 @@
       rootEl.setAttribute('data-margotint-enabled', 'false');
       rootEl.removeAttribute('data-margotint-outline');
       rootEl.removeAttribute('data-margotint-bg');
+      rootEl.removeAttribute('data-margotint-fontsize');
       rootEl.style.removeProperty('--mt-outline-width');
       rootEl.style.removeProperty('--mt-outline-color');
+      rootEl.style.removeProperty('--mt-font-size');
       return { applied: true, enabled: false };
     }
 
@@ -118,6 +131,11 @@
       typeof safe.roundedBackgroundEnabled === 'boolean'
         ? safe.roundedBackgroundEnabled
         : true;
+
+    const boundsApi = ns.captionBounds;
+    const clampedFont = boundsApi
+      ? boundsApi.clampFontSizePx(safe.fontSizePx, opts.maxFontSizePx)
+      : { effectivePx: null, minPx: 14, maxPx: 48, atMin: false, atMax: false };
 
     rootEl.setAttribute('data-margotint-enabled', 'true');
     rootEl.setAttribute(
@@ -131,12 +149,25 @@
     rootEl.style.setProperty('--mt-outline-width', `${outlineThicknessPx}px`);
     rootEl.style.setProperty('--mt-outline-color', outlineColor);
 
+    if (clampedFont.effectivePx !== null) {
+      rootEl.setAttribute('data-margotint-fontsize', 'custom');
+      rootEl.style.setProperty('--mt-font-size', `${clampedFont.effectivePx}px`);
+    } else {
+      rootEl.removeAttribute('data-margotint-fontsize');
+      rootEl.style.removeProperty('--mt-font-size');
+    }
+
     return {
       applied: true,
       enabled: true,
       outlineThicknessPx,
       outlineColor,
-      roundedBackgroundEnabled
+      roundedBackgroundEnabled,
+      effectiveFontSizePx: clampedFont.effectivePx,
+      minFontSizePx: clampedFont.minPx,
+      maxFontSizePx: clampedFont.maxPx,
+      atMinFontSize: clampedFont.atMin,
+      atMaxFontSize: clampedFont.atMax
     };
   }
 
