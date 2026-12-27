@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MargoTint — YouTube Captions</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body data-theme="light">
+  <header class="app-header" role="banner">
+    <div class="brand-group">
+      <h1 class="brand-title">MargoTint</h1>
+    </div>
+
+    <nav class="header-nav" aria-label="Primary navigation">
+      <!-- Alphabetically sorted header buttons -->
+      <button
+        type="button"
+        id="nav-controls"
+        class="btn btn-nav"
+        data-base-label="Controls"
+        aria-pressed="true"
+      >Controls</button>
+      <button
+        type="button"
+        id="nav-help"
+        class="btn btn-nav"
+        data-base-label="Help"
+        aria-pressed="false"
+      >Help</button>
+      <!-- Top-right monochrome gear symbol button toggling Settings -->
+      <button
+        type="button"
+        id="btn-settings-toggle"
+        class="btn btn-icon"
+        data-base-label="⚙"
+        aria-label="Toggle Settings"
+        aria-pressed="false"
+        title="Settings"
+      >⚙</button>
+    </nav>
+  </header>
+
+  <main class="app-main" role="main">
+    <!-- CONTROLS VIEW -->
+    <section id="view-controls" class="view-panel" aria-labelledby="controls-heading">
+      <h2 id="controls-heading" class="section-heading">Caption Controls</h2>
+
+      <div class="control-card">
+        <div class="control-row">
+          <span class="control-label">Custom Caption Styling</span>
+          <button
+            type="button"
+            id="btn-toggle-enabled"
+            class="btn"
+            data-base-label="Active"
+            aria-pressed="true"
+          >Active</button>
+        </div>
+        <p id="status-summary" class="body-text" aria-live="polite">
+          Ready — zero-PII local storage initialized.
+        </p>
+      </div>
+
+      <div class="control-card">
+        <h3 class="subsection-heading">Upcoming Feature Slices</h3>
+        <ul class="feature-list">
+          <li>Slice 2: Font outline thickness &amp; outline colour</li>
+          <li>Slice 3: Rounded-corner background rectangle toggle</li>
+          <li>Slice 4: Frame-clamped − / + font-size buttons</li>
+          <li>Slice 5: Optional on-player quick-control strip</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- SETTINGS VIEW (Toggled via top-right gear button) -->
+    <section id="view-settings" class="view-panel" hidden aria-labelledby="settings-heading">
+      <h2 id="settings-heading" class="section-heading">Settings</h2>
+
+      <div class="control-card">
+        <h3 class="subsection-heading">Switch Light/Dark modes</h3>
+        <div class="button-group" role="group" aria-label="Switch Light/Dark modes">
+          <button
+            type="button"
+            id="btn-theme-auto"
+            class="btn"
+            data-theme-choice="auto"
+            data-base-label="Auto mode"
+            aria-pressed="true"
+          >Auto mode</button>
+          <button
+            type="button"
+            id="btn-theme-light"
+            class="btn"
+            data-theme-choice="light"
+            data-base-label="Light mode"
+            aria-pressed="false"
+          >Light mode</button>
+          <button
+            type="button"
+            id="btn-theme-dark"
+            class="btn"
+            data-theme-choice="dark"
+            data-base-label="Dark mode"
+            aria-pressed="false"
+          >Dark mode</button>
+        </div>
+      </div>
+
+      <div class="control-card">
+        <div class="control-row">
+          <span class="control-label">On-Player Quick Controls</span>
+          <button
+            type="button"
+            id="btn-toggle-quick-controls"
+            class="btn"
+            data-base-label="Enabled"
+            aria-pressed="true"
+          >Enabled</button>
+        </div>
+        <p class="body-text">
+          Shows a compact quick-control strip inside the YouTube player (wired in Slice 5).
+        </p>
+      </div>
+
+      <div class="control-card">
+        <h3 class="subsection-heading">Keyboard Shortcuts</h3>
+        <p class="body-text">
+          All shortcut keys are unassigned by default. Assign your preferred shortcuts manually in Chrome.
+        </p>
+        <button
+          type="button"
+          id="btn-shortcut-mapping"
+          class="btn btn-full"
+          data-base-label="Shortcut Mapping"
+        >Shortcut Mapping</button>
+        <p id="shortcut-feedback" class="body-text" hidden aria-live="polite"></p>
+      </div>
+
+      <div class="control-card">
+        <button
+          type="button"
+          id="btn-reset-defaults"
+          class="btn btn-full"
+          data-base-label="Reset All Settings"
+        >Reset All Settings</button>
+      </div>
+    </section>
+
+    <!-- HELP VIEW -->
+    <section id="view-help" class="view-panel" hidden aria-labelledby="help-heading">
+      <h2 id="help-heading" class="section-heading">Help</h2>
+
+      <div class="search-box-wrap">
+        <label for="help-search-input" class="sr-only">Search Help</label>
+        <input
+          type="search"
+          id="help-search-input"
+          class="text-input"
+          placeholder="Search Help (AND, OR, NOT, &quot;phrase&quot;, *)"
+          autocomplete="off"
+          spellcheck="false"
+        >
+      </div>
+
+      <!-- Alphabetically sorted Help items below Search Help -->
+      <div id="help-items-list" class="help-list">
+        <details class="help-item" data-help-title="About">
+          <summary class="help-summary">About</summary>
+          <p class="body-text">
+            MargoTint v0.1.0 is a local-first Chrome Manifest V3 extension for customizing YouTube caption outlines, rounded backgrounds, and frame-safe font sizes.
+          </p>
+        </details>
+
+        <details class="help-item" data-help-title="Features and Usage guide">
+          <summary class="help-summary">Features and Usage guide</summary>
+          <p class="body-text">
+            Open any YouTube video with captions enabled, then use MargoTint to adjust outline thickness, outline colour, rounded background rectangle visibility, and font size within safe frame and readability limits.
+          </p>
+        </details>
+
+        <details class="help-item" data-help-title="Legal & Licenses">
+          <summary class="help-summary">Legal &amp; Licenses</summary>
+          <p class="body-text">
+            MargoTint is an independent extension and is not affiliated with, endorsed by, or sponsored by YouTube or Google LLC. Provided under open-source license terms with brand assets reserved.
+          </p>
+        </details>
+
+        <details class="help-item" data-help-title="Privacy & Security">
+          <summary class="help-summary">Privacy &amp; Security</summary>
+          <p class="body-text">
+            Zero-PII architecture: MargoTint collects no personal data, browsing history, or analytics. All preferences stay strictly on your device in Chrome local storage.
+          </p>
+        </details>
+
+        <details class="help-item" data-help-title="Report a Concern">
+          <summary class="help-summary">Report a Concern</summary>
+          <p class="body-text">
+            Report bugs, accessibility feedback, or security concerns via the official project documentation and support portal on crispvanelabs.com.
+          </p>
+        </details>
+
+        <details class="help-item" data-help-title="Third Party Notices & Consent">
+          <summary class="help-summary">Third Party Notices &amp; Consent</summary>
+          <p class="body-text">
+            MargoTint uses zero external runtime libraries and loads zero remote scripts. YouTube is a trademark of Google LLC.
+          </p>
+        </details>
+      </div>
+
+      <p id="help-empty-state" class="body-text" hidden>
+        No Help topics match your search query.
+      </p>
+    </section>
+  </main>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

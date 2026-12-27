@@ -1,0 +1,29 @@
+# Local build artifacts & store packages (untracked)
+dist/
+*.zip
+*.crx
+*.pem
+
+# OS & editor clutter
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Environment, secrets & signing keys
+.env
+.env.*
+*.key
+*.p8
+*.jks
+*.keystore
+secrets/
+
+# Node / Python caches
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+coverage/
