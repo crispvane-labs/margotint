@@ -63,9 +63,63 @@
       </div>
 
       <div class="control-card">
+        <div class="control-row">
+          <label for="outline-thickness-range" class="control-label">Outline Thickness</label>
+          <span id="outline-thickness-value" class="value-badge" aria-live="polite">1.5 px</span>
+        </div>
+        <div class="stepper-row">
+          <button
+            type="button"
+            id="btn-outline-decrease"
+            class="btn btn-step"
+            data-base-label="−"
+            aria-label="Decrease outline thickness"
+          >−</button>
+          <input
+            type="range"
+            id="outline-thickness-range"
+            class="range-input"
+            min="0"
+            max="6"
+            step="0.5"
+            value="1.5"
+            aria-label="Outline thickness in pixels"
+          >
+          <button
+            type="button"
+            id="btn-outline-increase"
+            class="btn btn-step"
+            data-base-label="+"
+            aria-label="Increase outline thickness"
+          >+</button>
+        </div>
+      </div>
+
+      <div class="control-card">
+        <div class="control-row">
+          <label for="outline-color-picker" class="control-label">Outline Colour</label>
+          <div class="color-picker-wrap">
+            <span id="outline-color-hex" class="value-badge">#000000</span>
+            <input
+              type="color"
+              id="outline-color-picker"
+              class="color-input"
+              value="#000000"
+              aria-label="Custom outline colour"
+            >
+          </div>
+        </div>
+        <div
+          id="outline-presets"
+          class="preset-grid"
+          role="group"
+          aria-label="Quick outline colour presets"
+        ></div>
+      </div>
+
+      <div class="control-card">
         <h3 class="subsection-heading">Upcoming Feature Slices</h3>
         <ul class="feature-list">
-          <li>Slice 2: Font outline thickness &amp; outline colour</li>
           <li>Slice 3: Rounded-corner background rectangle toggle</li>
           <li>Slice 4: Frame-clamped − / + font-size buttons</li>
           <li>Slice 5: Optional on-player quick-control strip</li>

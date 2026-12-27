@@ -14,6 +14,10 @@ test('manifest.json satisfies MV3, <=132-char summary, no author key, and unassi
   assert.ok(manifest.description.length <= 132, 'Description must be <= 132 chars');
   assert.equal('author' in manifest, false, 'Deprecated author key must be omitted');
   assert.deepEqual(manifest.permissions, ['storage']);
+  assert.deepEqual(manifest.content_scripts?.[0]?.matches, [
+    'https://www.youtube.com/*',
+    'https://m.youtube.com/*'
+  ]);
 
   for (const [cmdName, cmdConfig] of Object.entries(manifest.commands || {})) {
     assert.equal(

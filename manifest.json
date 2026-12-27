@@ -24,6 +24,20 @@
     "service_worker": "src/background/serviceWorker.js",
     "type": "module"
   },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.youtube.com/*",
+        "https://m.youtube.com/*"
+      ],
+      "js": [
+        "src/content/selectors.js",
+        "src/content/captionStyler.js",
+        "src/content/content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
   "commands": {
     "increase-caption-size": {
       "description": "Increase YouTube caption font size"

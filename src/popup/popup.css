@@ -171,8 +171,78 @@ body {
   border: 2px solid var(--btn-active-border);
 }
 
+.btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
 .btn-nav {
   padding: 5px 8px;
+}
+
+.btn-step {
+  min-width: 34px;
+  padding: 4px 10px;
+  font-size: 15px;
+  line-height: 1;
+}
+
+.value-badge {
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg);
+}
+
+.stepper-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.range-input {
+  flex: 1 1 auto;
+  accent-color: var(--fg);
+  cursor: pointer;
+}
+
+.color-picker-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.color-input {
+  width: 34px;
+  height: 28px;
+  padding: 2px;
+  border: 2px solid var(--border-color);
+  border-radius: 6px;
+  background-color: var(--bg);
+  cursor: pointer;
+}
+
+.preset-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.btn-preset {
+  gap: 5px;
+  padding: 5px 6px;
+  font-size: 11px;
+}
+
+.swatch-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1.5px solid var(--border-color);
+  flex-shrink: 0;
 }
 
 .btn-icon {

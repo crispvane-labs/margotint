@@ -6,6 +6,8 @@
 
 import {
   DEFAULT_SETTINGS,
+  LIMITS,
+  OUTLINE_PRESET_COLORS,
   loadSettings,
   saveSettings
 } from '../shared/settingsSchema.js';
@@ -28,6 +30,15 @@ const viewHelp = document.getElementById('view-help');
 
 const btnToggleEnabled = document.getElementById('btn-toggle-enabled');
 const statusSummary = document.getElementById('status-summary');
+
+const outlineThicknessRange = document.getElementById('outline-thickness-range');
+const outlineThicknessValue = document.getElementById('outline-thickness-value');
+const btnOutlineDecrease = document.getElementById('btn-outline-decrease');
+const btnOutlineIncrease = document.getElementById('btn-outline-increase');
+const outlineColorPicker = document.getElementById('outline-color-picker');
+const outlineColorHex = document.getElementById('outline-color-hex');
+const outlinePresetsContainer = document.getElementById('outline-presets');
+let presetButtons = [];
 
 const themeButtons = Array.from(document.querySelectorAll('[data-theme-choice]'));
 const btnToggleQuickControls = document.getElementById('btn-toggle-quick-controls');
@@ -94,6 +105,42 @@ function renderViews() {
 }
 
 /**
+ * Build monochrome preset colour buttons (safe DOM creation, zero innerHTML).
+ */
+function buildOutlinePresets() {
+  if (!outlinePresetsContainer) return;
+  outlinePresetsContainer.textContent = '';
+  presetButtons = OUTLINE_PRESET_COLORS.map(({ label, hex }) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn btn-preset';
+    btn.dataset.presetHex = hex;
+    btn.dataset.baseLabel = label;
+    btn.setAttribute('aria-pressed', 'false');
+
+    const dot = document.createElement('span');
+    dot.className = 'swatch-dot';
+    dot.style.backgroundColor = hex;
+    dot.setAttribute('aria-hidden', 'true');
+
+    const text = document.createElement('span');
+    text.className = 'preset-label';
+    text.textContent = label;
+
+    btn.appendChild(dot);
+    btn.appendChild(text);
+
+    btn.addEventListener('click', async () => {
+      currentSettings = await saveSettings({ outlineColor: hex });
+      renderSettings();
+    });
+
+    outlinePresetsContainer.appendChild(btn);
+    return btn;
+  });
+}
+
+/**
  * Sync UI elements with currentSettings.
  */
 function renderSettings() {
@@ -111,8 +158,30 @@ function renderSettings() {
     currentSettings.showOnPlayerQuickControls ? 'Enabled' : 'Hidden'
   );
 
+  // Outline thickness controls
+  const thickness = currentSettings.outlineThicknessPx;
+  outlineThicknessRange.value = String(thickness);
+  outlineThicknessValue.textContent = `${thickness.toFixed(1)} px`;
+  btnOutlineDecrease.disabled = thickness <= LIMITS.MIN_OUTLINE_THICKNESS_PX;
+  btnOutlineIncrease.disabled = thickness >= LIMITS.MAX_OUTLINE_THICKNESS_PX;
+
+  // Outline colour controls
+  outlineColorPicker.value = currentSettings.outlineColor;
+  outlineColorHex.textContent = currentSettings.outlineColor;
+  for (const btn of presetButtons) {
+    const isSelected = btn.dataset.presetHex === currentSettings.outlineColor;
+    btn.classList.toggle('is-active', isSelected);
+    btn.setAttribute('aria-pressed', String(isSelected));
+    const labelSpan = btn.querySelector('.preset-label');
+    if (labelSpan) {
+      labelSpan.textContent = isSelected
+        ? `✓ ${btn.dataset.baseLabel}`
+        : btn.dataset.baseLabel;
+    }
+  }
+
   statusSummary.textContent = currentSettings.enabled
-    ? `Styling active — Outline ${currentSettings.outlineThicknessPx}px (${currentSettings.outlineColor}), Rounded BG: ${currentSettings.roundedBackgroundEnabled ? 'On' : 'Off'}.`
+    ? `Styling active — Outline ${thickness.toFixed(1)}px (${currentSettings.outlineColor}), Rounded BG: ${currentSettings.roundedBackgroundEnabled ? 'On' : 'Off'}.`
     : 'Styling paused — native YouTube captions shown.';
 }
 
@@ -155,11 +224,42 @@ function setupOutsideInputDismissal() {
 }
 
 async function init() {
+  buildOutlinePresets();
   currentSettings = await loadSettings();
   renderSettings();
   renderViews();
   filterHelpTopics();
   setupOutsideInputDismissal();
+
+  const updateThickness = async (nextVal) => {
+    currentSettings = await saveSettings({ outlineThicknessPx: nextVal });
+    renderSettings();
+  };
+
+  btnOutlineDecrease.addEventListener('click', async () => {
+    flashClickedConfirmation(btnOutlineDecrease);
+    await updateThickness(
+      currentSettings.outlineThicknessPx - LIMITS.OUTLINE_THICKNESS_STEP_PX
+    );
+  });
+
+  btnOutlineIncrease.addEventListener('click', async () => {
+    flashClickedConfirmation(btnOutlineIncrease);
+    await updateThickness(
+      currentSettings.outlineThicknessPx + LIMITS.OUTLINE_THICKNESS_STEP_PX
+    );
+  });
+
+  outlineThicknessRange.addEventListener('input', async () => {
+    await updateThickness(Number.parseFloat(outlineThicknessRange.value));
+  });
+
+  outlineColorPicker.addEventListener('input', async () => {
+    currentSettings = await saveSettings({
+      outlineColor: outlineColorPicker.value
+    });
+    renderSettings();
+  });
 
   systemDarkQuery.addEventListener('change', () => {
     if (currentSettings.themeMode === 'auto') {
