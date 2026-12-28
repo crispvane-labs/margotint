@@ -131,7 +131,8 @@ test('Triage-8: build script neutralizes comment/HTML injection and omits inline
     for (const item of ['manifest.json', 'src', 'assets', 'scripts']) {
       fs.cpSync(path.join(ROOT, item), path.join(tmp, item), { recursive: true });
     }
-    const zip = path.join(tmp, 'dist/cws/margotint-cws-v0.1.0.zip');
+    const manifest = JSON.parse(read('manifest.json'));
+    const zip = path.join(tmp, `dist/cws/margotint-cws-v${manifest.version}.zip`);
     const env = { ...process.env, CWS_PUBLISHER_NAME: '', CWS_PUBLISHER_EMAIL: '' };
     execFileSync(
       process.execPath,

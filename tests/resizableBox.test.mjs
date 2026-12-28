@@ -145,3 +145,65 @@ test('isPointInsideBox and isPlayerFullscreen control dotted border auto-hide', 
     false
   );
 });
+
+test('50+ px font fills a full horizontal sentence left-to-right instead of showing one word at a time', () => {
+  const {
+    computeEffectivePageMaxHeight,
+    appendWordsWithPageTurn
+  } = loadResizableBox();
+
+  // Simulate a 56px font where 1 rendered line is 72px tall inside a 68px inner box
+  const availH = 68;
+  const singleLineH = 72;
+  const effectiveMaxH = computeEffectivePageMaxHeight(availH, singleLineH);
+  assert.equal(effectiveMaxH, 72);
+
+  // Mock layout where up to 22 chars fit on 1 line (72px) and >22 chars wraps to 2 lines (144px)
+  const fitsFn = (text) => {
+    const lines = Math.ceil(text.length / 22);
+    const scrollHeight = lines * singleLineH;
+    return scrollHeight <= effectiveMaxH + 1;
+  };
+
+  // First 4 words fit on 1 horizontal line left-to-right ("This is a full")
+  const page1 = appendWordsWithPageTurn([], ['This', 'is', 'a', 'full'], fitsFn);
+  assert.deepEqual(Array.from(page1), ['This', 'is', 'a', 'full']);
+
+  // Adding "sentence" wraps onto line 2 (144px > 73px) -> clean page-turn to top-left
+  const page2 = appendWordsWithPageTurn(page1, ['sentence', 'here'], fitsFn);
+  assert.deepEqual(Array.from(page2), ['sentence', 'here']);
+});
+
+test('paginateNewWords preserves every word of a multi-page full-sentence cue (e.g. TED talk) without dropping earlier words', () => {
+  const { paginateNewWords, computePageDisplayMs } = loadResizableBox();
+
+  // Simulate a caption box that fits up to 24 characters per page
+  const fitsFn = (text) => text.length <= 24;
+
+  // Full 11-word cue arrives at once (typical human-authored YouTube/TED cue)
+  const cueWords = [
+    'The', 'self-organizing', 'computer', 'course',
+    'helps', 'students', 'build', 'a',
+    'modern', 'computer', 'today'
+  ];
+
+  const pages = paginateNewWords([], cueWords, fitsFn);
+  assert.ok(pages.length >= 3, `expected >= 3 pages, got ${pages.length}`);
+
+  // Every single narrated word must appear in exact order with zero drops
+  const flattened = pages.flat();
+  assert.deepEqual(Array.from(flattened), cueWords);
+  for (const page of pages) {
+    assert.ok(page.join(' ').length <= 24);
+  }
+
+  // Rolling ASR case: current page was already shown, 1 overflowing word immediately turns the page
+  const rollingPages = paginateNewWords(['already', 'shown', 'on', 'screen'], ['next'], fitsFn);
+  assert.equal(rollingPages.length, 1);
+  assert.deepEqual(Array.from(rollingPages[0]), ['next']);
+
+  // Reading pace scales cleanly with playback rate and stays within [800ms, 2400ms]
+  assert.equal(computePageDisplayMs(5, 1), 1400);
+  assert.equal(computePageDisplayMs(5, 2), 800);
+  assert.equal(computePageDisplayMs(20, 1), 2400);
+});
