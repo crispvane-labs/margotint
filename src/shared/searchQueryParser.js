@@ -9,6 +9,9 @@
  * - Implicit AND between adjacent terms/clauses
  */
 
+// Bounds parser recursion depth; far longer than any realistic Help query.
+const MAX_QUERY_LENGTH = 256;
+
 function escapeRegex(str) {
   return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -87,22 +90,46 @@ function buildTermRegex(pattern, isPhrase) {
     return new RegExp(`(?:^|\\b)${escaped}(?:\\b|$)`, 'i');
   }
 
-  let regexStr = '';
-  for (const ch of pattern) {
-    if (ch === '*') {
-      regexStr += '[\\w-]*';
-    } else if (ch === '?' || ch === '#') {
-      regexStr += '.';
-    } else {
-      regexStr += escapeRegex(ch);
-    }
+  if (/[*?#]/.test(pattern)) {
+    return { test: (text) => matchesWildcard(pattern, text) };
   }
+  return new RegExp(escapeRegex(pattern), 'i');
+}
 
-  const hasWildcard = /[*?#]/.test(pattern);
-  if (hasWildcard) {
-    return new RegExp(`(?:^|[^\\w])${regexStr}(?:$|[^\\w])`, 'i');
+/**
+ * Linear-time whole-word wildcard matcher (* = word chars or hyphens, ? or # = any one char).
+ * Tracks pattern states in O(text x pattern) time, eliminating regex ReDoS backtracking.
+ */
+function matchesWildcard(pattern, text) {
+  const pat = pattern.toLowerCase();
+  const str = text.toLowerCase();
+  const isWord = (ch) => ch !== undefined && /\w/.test(ch);
+
+  const addState = (states, pos) => {
+    states.add(pos);
+    for (let p = pos; pat[p] === '*'; p += 1) states.add(p + 1);
+  };
+
+  let states = new Set();
+  for (let i = 0; i <= str.length; i += 1) {
+    if (!isWord(str[i - 1])) addState(states, 0);
+    if (states.has(pat.length) && !isWord(str[i])) return true;
+    if (i === str.length) break;
+
+    const ch = str[i];
+    const next = new Set();
+    for (const pos of states) {
+      if (pat[pos] === '*') {
+        if (isWord(ch) || ch === '-') addState(next, pos);
+      } else if (pat[pos] === '?' || pat[pos] === '#') {
+        if (ch !== '\n') addState(next, pos + 1);
+      } else if (pat[pos] === ch) {
+        addState(next, pos + 1);
+      }
+    }
+    states = next;
   }
-  return new RegExp(regexStr, 'i');
+  return false;
 }
 
 function parseExpression(tokens) {
@@ -201,7 +228,17 @@ function parseExpression(tokens) {
     return null;
   }
 
-  return parseOr();
+  let ast = parseOr();
+  while (peek()) {
+    if (peek().type === 'RPAREN') {
+      consume();
+      continue;
+    }
+    if (peek().type === 'AND') consume();
+    const right = parseOr();
+    ast = ast && right ? { type: 'AND', left: ast, right } : ast || right;
+  }
+  return ast;
 }
 
 function evaluateAst(node, haystack) {
@@ -227,7 +264,9 @@ export function compileSearchQuery(query) {
   if (typeof query !== 'string' || query.trim().length === 0) {
     return () => true;
   }
-  const tokens = tokenize(query);
+  const tokens = tokenize(
+    query.slice(0, MAX_QUERY_LENGTH).replace(/[\u201C\u201D]/g, '"')
+  );
   if (tokens.length === 0) {
     return () => true;
   }

@@ -9,12 +9,12 @@ MargoTint does **not** collect, transmit, store remotely, sell, or share any Per
 
 ## 2. Data Stored Locally on Your Device
 
-MargoTint stores only your caption styling preferences (`enabled`, `outlineThicknessPx`, `outlineColor`, `roundedBackgroundEnabled`, `fontSizePx`, `showOnPlayerQuickControls`, and `themeMode`) locally in Chrome's on-device `chrome.storage.local` storage. You can reset these preferences at any time via **Settings → Reset All Settings** or by uninstalling the extension.
+MargoTint stores only your caption styling preferences (on/off state, background and window colours and opacities, caption box position and size, font family, colour, opacity and size, character edge style, outline colour and thickness, and light/dark/auto theme) locally in Chrome's on-device `chrome.storage.local` storage. You can reset these preferences at any time via **Settings → Reset All Settings** or by uninstalling the extension.
 
 ## 3. Permissions & Limited Use
 
 - **`storage`:** Saves your caption styling preferences locally on your device.
-- **Host Scope (`https://www.youtube.com/*`, `https://m.youtube.com/*`):** Applies CSS caption styling and measures the live YouTube video player frame dimensions solely to clamp caption font size safely inside the player window.
+- **Host Scope (`https://www.youtube.com/*`, `https://m.youtube.com/*`):** Applies CSS caption styling, reads the caption text currently on screen in memory solely to render it inside the resizable caption box (never stored or transmitted), and measures the live YouTube video player frame dimensions solely to clamp caption font size and box bounds safely inside the player window.
 
 MargoTint makes zero external network requests and loads zero remote scripts.
 

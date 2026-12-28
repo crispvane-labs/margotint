@@ -1,14 +1,13 @@
-# MargoTint — YouTube Captions
+# MargoTint
 
 A local-first, zero-PII Chrome Manifest V3 extension for customizing YouTube captions with high-contrast accessibility.
 
 ## Features
 
-- **Caption Font Outline Thickness & Colour:** Adjust caption outline thickness (`0.0 px`–`6.0 px`, `0.5 px` steps) and choose any custom hex colour or high-contrast quick preset (`-webkit-text-stroke` + `paint-order: stroke fill`).
-- **Rounded-Corner Background Rectangle Toggle:** Switch a translucent dark rounded-corner background pill behind caption text On or Off with one click.
-- **Dynamic Frame-Clamped Font Size (`−` / `+`):** Increase captions up to the live maximum supported by the current YouTube video window frame (`ResizeObserver` across Normal, Theater, Fullscreen, Miniplayer, and Shorts) and decrease down to a strict `14 px` readability floor.
-- **Optional On-Player Quick-Control Strip:** Isolated closed Shadow DOM toolbar in the top-right corner of the YouTube player for fullscreen adjustments, toggleable in **Settings**.
-- **Accessible Monochrome UI:** Pure `#000000` / `#FFFFFF` Light, Dark, and Auto (OS-following) modes, unassigned-by-default keyboard shortcuts (`Shortcut Mapping`), and Boolean-operator Help search (`AND`, `OR`, `NOT`, `"phrase"`, `*`, `?`).
+- **Background & Box:** Rounded caption box with `0%`–`100%` background & window opacity, hover-only alternating black/white dotted borders (auto-hidden and non-interactive in fullscreen), drag borders to resize, drag corners with a hand cursor to reposition, plus 8 keyboard-accessible Move/Resize nudge buttons in the popup (WCAG 2.2 AA).
+- **Font & Size:** Nine alphabetically sorted font families including **Dyslexie** and **OpenDyslexic** (not bundled; used when installed on your device), custom font colour/opacity, and a digits-only **`Enter px`** fixed font-size input (strict `14 px` readability floor and live box/frame ceiling) with top-left page-turning when words fill the box.
+- **Outline & Edge:** Outline thickness (`0.0 px`–`18.0 px`, `0.5 px` steps), **Outline None** + custom hex colour/presets (`-webkit-text-stroke` + `paint-order: stroke fill`), and em-scaled Character Edge Styles (`None`, `Drop shadow`, `Raised`, `Depressed`).
+- **Accessible Monochrome UI:** Pure `#000000` / `#FFFFFF` Light, Dark, and Auto (OS-following) modes, unassigned-by-default keyboard shortcuts (`Shortcut Mapping`), and linear-time Boolean-operator Help search (`AND`, `OR`, `NOT`, `"phrase"`, `*`, `?`).
 
 ## Privacy & Permissions
 
@@ -16,6 +15,8 @@ A local-first, zero-PII Chrome Manifest V3 extension for customizing YouTube cap
 - **Minimum Permissions:** Requires only `"storage"` and content-script access limited to `https://www.youtube.com/*` and `https://m.youtube.com/*`.
 
 ## Development & Testing
+
+Requires **Google Chrome 123+** (`paint-order` support on HTML text).
 
 ```bash
 npm test

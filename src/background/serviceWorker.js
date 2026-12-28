@@ -16,6 +16,17 @@ chrome.runtime.onInstalled.addListener(async () => {
   await saveSettings({ ...DEFAULT_SETTINGS, ...existing });
 });
 
+async function queryLiveBounds() {
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+    return tab?.id
+      ? await chrome.tabs.sendMessage(tab.id, { type: 'MARGOTINT_GET_BOUNDS' })
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 chrome.commands?.onCommand.addListener(async (command) => {
   const current = await loadSettings();
   if (command === 'toggle-rounded-background') {
@@ -23,6 +34,7 @@ chrome.commands?.onCommand.addListener(async (command) => {
     const currentOpacity = current.backgroundOpacityPct ?? 75;
     await saveSettings({
       roundedBackgroundEnabled: nextBgOn,
+      maxFontSizeToBox: nextBgOn ? current.maxFontSizeToBox : false,
       backgroundOpacityPct: nextBgOn
         ? currentOpacity === 0
           ? 75
@@ -33,14 +45,14 @@ chrome.commands?.onCommand.addListener(async (command) => {
   }
 
   if (command === 'increase-caption-size' || command === 'decrease-caption-size') {
-    const base =
-      typeof current.fontSizePx === 'number' ? current.fontSizePx : 24;
+    const live = await queryLiveBounds();
+    const base = live?.effectiveFontSizePx ?? current.fontSizePx ?? 24;
     const delta =
       command === 'increase-caption-size'
         ? LIMITS.FONT_SIZE_STEP_PX
         : -LIMITS.FONT_SIZE_STEP_PX;
     const nextSize = Math.min(
-      LIMITS.MAX_FONT_SIZE_PX,
+      live?.maxFontSizePx ?? LIMITS.MAX_FONT_SIZE_PX,
       Math.max(LIMITS.MIN_FONT_SIZE_PX, base + delta)
     );
     await saveSettings({ fontSizePx: nextSize, maxFontSizeToBox: false });

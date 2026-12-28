@@ -88,8 +88,8 @@ test('computeBoxMaxFontSizePx derives steady max font size strictly from box pix
   // Larger box (800x260) -> larger steady font size (64px)
   assert.equal(computeBoxMaxFontSizePx(800, 260), 64);
 
-  // Tiny box enforces 10px floor
-  assert.equal(computeBoxMaxFontSizePx(140, 44), 10);
+  // Tiny box enforces 14px readability floor
+  assert.equal(computeBoxMaxFontSizePx(140, 44), 14);
 
   // Invalid dimensions fall back safely to 36px
   assert.equal(computeBoxMaxFontSizePx(0, 0), 36);

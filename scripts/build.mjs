@@ -59,7 +59,10 @@ function copyDirClean(src, dest) {
 function injectStoreAttribution(stageRoot, publisher, email) {
   if (!publisher || !email) return;
 
-  const headerLine = `Developer: ${publisher} <${email}>`;
+  // Neutralize comment terminators so attribution text cannot break out of comments
+  const headerLine = `Developer: ${publisher} <${email}>`
+    .replaceAll('*/', '* /')
+    .replaceAll('--', '- -');
 
   function walk(dir) {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -74,14 +77,14 @@ function injectStoreAttribution(stageRoot, publisher, email) {
         const safePub = escapeHtml(publisher);
         const safeEmail = escapeHtml(email);
         const footer = [
-          '  <footer class="app-footer" style="padding:8px 14px;border-top:1.5px solid var(--border-color);font-size:11px;">',
-          `    Developer: ${safePub} &middot; <a href="mailto:${safeEmail}" style="color:var(--fg);">${safeEmail}</a>`,
+          '  <footer class="app-footer">',
+          `    Developer: ${safePub} &middot; <a href="mailto:${safeEmail}">${safeEmail}</a>`,
           '  </footer>',
           '  <script type="module" src="popup.js"></script>'
         ].join('\n');
         html = html.replace(
           '  <script type="module" src="popup.js"></script>',
-          footer
+          () => footer
         );
         fs.writeFileSync(full, `<!-- ${headerLine} -->\n${html}`, 'utf8');
       }

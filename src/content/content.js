@@ -1,20 +1,25 @@
 /**
- * MargoTint — YouTube Content Script Entrypoint (Slice 4)
- * Syncs zero-PII local settings, observes live YouTube video player dimensions
- * via ResizeObserver to clamp caption font size safely inside the video frame,
- * and responds to validated extension-internal bounds queries from the popup.
+ * MargoTint — YouTube Content Script Entrypoint
+ * Syncs sanitized zero-PII local settings, observes live YouTube video player
+ * dimensions and caption container replacements, and responds to validated
+ * extension-internal bounds/font-size queries from the popup and service worker.
  */
 (function (root) {
   'use strict';
 
   const STORAGE_KEY = 'margotint_settings_v1';
   const selectors = root.__MARGOTINT__?.selectors;
+  const settingsGuard = root.__MARGOTINT__?.settingsGuard;
   const bounds = root.__MARGOTINT__?.captionBounds;
   const styler = root.__MARGOTINT__?.captionStyler;
   const resizableBox = root.__MARGOTINT__?.resizableBox;
-  if (!styler || !bounds || !selectors) return;
+  if (!styler || !bounds || !selectors || !settingsGuard) return;
 
-  let latestSettings = {};
+  function sanitizeIncoming(raw) {
+    return settingsGuard.sanitizeSettings(raw);
+  }
+
+  let latestSettings = sanitizeIncoming({});
   let observedPlayer = null;
   let resizeObserver = null;
   let captionMutationObserver = null;
@@ -58,61 +63,26 @@
       chrome.storage.local.get(STORAGE_KEY, (result) => {
         if (chrome.runtime?.lastError) return;
         const stored = result?.[STORAGE_KEY] || {};
-        const next = { ...stored, ...(latestSettings || {}), ...partial };
+        const next = sanitizeIncoming({
+          ...(latestSettings || {}),
+          ...stored,
+          ...partial
+        });
         latestSettings = next;
         applyCurrent();
         chrome.storage.local.set({ [STORAGE_KEY]: next });
       });
       return;
     }
-    const next = { ...(latestSettings || {}), ...partial };
+    const next = sanitizeIncoming({ ...(latestSettings || {}), ...partial });
     latestSettings = next;
     applyCurrent();
   }
 
-  function handleQuickPillAction(action) {
-    if (action === 'toggle-bg') {
-      const nextBgOn = latestSettings?.roundedBackgroundEnabled === false;
-      const currentOpacity = latestSettings?.backgroundOpacityPct ?? 75;
-      persistPartialSettings({
-        roundedBackgroundEnabled: nextBgOn,
-        maxFontSizeToBox: nextBgOn ? Boolean(latestSettings?.maxFontSizeToBox) : false,
-        backgroundOpacityPct: nextBgOn
-          ? currentOpacity === 0
-            ? 75
-            : currentOpacity
-          : 0
-      });
-      return;
-    }
-
-    if (action === 'toggle-max-font') {
-      const nextMax = !(
-        latestSettings?.roundedBackgroundEnabled !== false &&
-        latestSettings?.maxFontSizeToBox === true
-      );
-      const currentOpacity = latestSettings?.backgroundOpacityPct ?? 75;
-      persistPartialSettings({
-        roundedBackgroundEnabled: true,
-        maxFontSizeToBox: nextMax,
-        backgroundOpacityPct:
-          nextMax && currentOpacity === 0 ? 75 : currentOpacity
-      });
-      return;
-    }
-
-    if (action === 'font-increase' || action === 'font-decrease') {
-      const direction = action === 'font-increase' ? 1 : -1;
-      const stepped = bounds.stepFontSizePx(
-        latestSettings?.fontSizePx,
-        direction,
-        currentMaxFontSizePx
-      );
-      persistPartialSettings({
-        fontSizePx: stepped.effectivePx,
-        maxFontSizeToBox: false
-      });
-    }
+  function detachCaptionObserver() {
+    captionMutationObserver?.disconnect();
+    captionMutationObserver = null;
+    observedCaptionContainer = null;
   }
 
   function attachCaptionObserver(player) {
@@ -121,13 +91,10 @@
       player.querySelector(selectors.CAPTION_WINDOW_CONTAINER) || player;
     if (container === observedCaptionContainer) return;
 
-    if (captionMutationObserver) {
-      captionMutationObserver.disconnect();
-      captionMutationObserver = null;
-    }
-
+    detachCaptionObserver();
     observedCaptionContainer = container;
     captionMutationObserver = new MutationObserver(() => {
+      attachCaptionObserver(player);
       if (resizableBox) {
         resizableBox.syncResizableBox(document, player, latestSettings, {
           onCommit: (nextBox) => persistPartialSettings({ captionBox: nextBox })
@@ -139,6 +106,27 @@
       subtree: true,
       characterData: true
     });
+  }
+
+  function isBoxActive() {
+    return (
+      latestSettings?.enabled !== false &&
+      latestSettings?.roundedBackgroundEnabled !== false
+    );
+  }
+
+  function getUsableMaxFontPx(player) {
+    if (!isBoxActive() || !resizableBox || !player) return currentMaxFontSizePx;
+    const rect = player.getBoundingClientRect();
+    const safeBox = resizableBox.sanitizeBox(latestSettings?.captionBox);
+    const boxH = rect.height > 0 ? rect.height * safeBox.heightPct : 110;
+    return Math.max(
+      bounds.BOUNDS.MIN_READABLE_FONT_SIZE_PX,
+      Math.min(
+        bounds.BOUNDS.ABSOLUTE_MAX_FONT_SIZE_PX,
+        resizableBox.computeMaxSingleLineFontPx(boxH)
+      )
+    );
   }
 
   function applyCurrent() {
@@ -184,14 +172,14 @@
     }
     chrome.storage.local.get(STORAGE_KEY, (result) => {
       if (chrome.runtime?.lastError) return;
-      latestSettings = result?.[STORAGE_KEY] || {};
+      latestSettings = sanitizeIncoming(result?.[STORAGE_KEY] || {});
       attachPlayerObserver();
     });
   }
 
   chrome?.storage?.onChanged.addListener((changes, areaName) => {
     if (areaName !== 'local' || !changes[STORAGE_KEY]) return;
-    latestSettings = changes[STORAGE_KEY].newValue || {};
+    latestSettings = sanitizeIncoming(changes[STORAGE_KEY].newValue || {});
     applyCurrent();
   });
 
@@ -203,9 +191,8 @@
     if (message?.type === 'MARGOTINT_GET_BOUNDS') {
       const applied = applyCurrent();
       const player = findActivePlayer();
-      const boxOn = latestSettings?.roundedBackgroundEnabled !== false;
       const fixedBoxPx =
-        boxOn && resizableBox && player
+        isBoxActive() && resizableBox && player
           ? resizableBox.applyFixedBoxFontSize(
               document,
               player,
@@ -216,7 +203,7 @@
           : null;
       sendResponse({
         minFontSizePx: bounds.BOUNDS.MIN_READABLE_FONT_SIZE_PX,
-        maxFontSizePx: currentMaxFontSizePx,
+        maxFontSizePx: getUsableMaxFontPx(player),
         effectiveFontSizePx: fixedBoxPx ?? applied.effectiveFontSizePx ?? null,
         playerWidth: lastPlayerWidth,
         playerHeight: lastPlayerHeight
@@ -227,35 +214,26 @@
       measurePlayerBounds();
       const player = findActivePlayer();
       const requestedPx = Number(message.requestedPx);
-      const boxOn = latestSettings?.roundedBackgroundEnabled !== false;
+      const maxPx = getUsableMaxFontPx(player);
+      const minPx = bounds.BOUNDS.MIN_READABLE_FONT_SIZE_PX;
 
-      let fittedPx;
-      if (boxOn && resizableBox && player) {
-        const rect = player.getBoundingClientRect();
-        const safeBox = resizableBox.sanitizeBox(latestSettings?.captionBox);
-        const boxH = rect.height > 0 ? rect.height * safeBox.heightPct : 110;
-        const maxSingleLinePx = resizableBox.computeMaxSingleLineFontPx(boxH);
-        const minPx = bounds.BOUNDS.MIN_READABLE_FONT_SIZE_PX;
-        fittedPx = Math.max(
-          minPx,
-          Math.min(maxSingleLinePx, Math.round(requestedPx))
-        );
-      } else {
-        fittedPx = bounds.clampFontSizePx(requestedPx, currentMaxFontSizePx).effectivePx;
-      }
+      const fittedPx = !Number.isFinite(requestedPx)
+        ? typeof latestSettings?.fontSizePx === 'number'
+          ? latestSettings.fontSizePx
+          : bounds.BOUNDS.DEFAULT_BASE_FONT_SIZE_PX
+        : bounds.clampFontSizePx(requestedPx, maxPx).effectivePx;
 
       sendResponse({
         fittedPx,
         clamped: Number.isFinite(requestedPx) && fittedPx < requestedPx,
-        minFontSizePx: bounds.BOUNDS.MIN_READABLE_FONT_SIZE_PX,
-        maxFontSizePx: currentMaxFontSizePx
+        minFontSizePx: minPx,
+        maxFontSizePx: maxPx
       });
       return false;
     }
     return false;
   });
 
-  // Re-attach observer on YouTube SPA navigation, fullscreen, and resize
   const handleNavigation = () => {
     attachPlayerObserver();
     window.setTimeout(attachPlayerObserver, 400);
@@ -266,11 +244,14 @@
   document.addEventListener('fullscreenchange', applyCurrent, { passive: true });
   window.addEventListener('resize', applyCurrent, { passive: true });
 
-  // Watch for lazy player insertion on initial load
   if (typeof MutationObserver === 'function' && document.body) {
     const domObserver = new MutationObserver(() => {
       if (!observedPlayer || !document.contains(observedPlayer)) {
         attachPlayerObserver();
+      }
+      if (observedCaptionContainer && !observedCaptionContainer.isConnected) {
+        detachCaptionObserver();
+        applyCurrent();
       }
     });
     domObserver.observe(document.body, { childList: true, subtree: true });

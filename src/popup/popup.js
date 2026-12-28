@@ -16,6 +16,8 @@ import {
   LIMITS,
   OUTLINE_PRESET_COLORS,
   loadSettings,
+  nudgeCaptionBox,
+  sanitizeSettings,
   saveSettings
 } from '../shared/settingsSchema.js';
 import { compileSearchQuery } from '../shared/searchQueryParser.js';
@@ -50,6 +52,7 @@ const bgOpacitySelect = document.getElementById('bg-opacity-select');
 const btnToggleRoundedBg = document.getElementById('btn-toggle-rounded-bg');
 const btnResetBox = document.getElementById('btn-reset-box');
 const btnMaxFontBox = document.getElementById('btn-max-font-box');
+const boxNudgeButtons = Array.from(document.querySelectorAll('[data-box-nudge]'));
 const windowColorSelect = document.getElementById('window-color-select');
 const windowOpacitySelect = document.getElementById('window-opacity-select');
 
@@ -60,7 +63,8 @@ const fontOpacitySelect = document.getElementById('font-opacity-select');
 const fontSizeValue = document.getElementById('font-size-value');
 const fontSizeInput = document.getElementById('font-size-input');
 const fontBoundsNote = document.getElementById('font-bounds-note');
-let fontSizeDebounceId = null;
+let fontSizeDirty = false;
+let boundsSyncId = null;
 let lastAutoClampMessage = '';
 
 // Outline & Edge controls
@@ -98,9 +102,12 @@ function setButtonActiveState(button, isActive, overrideBaseLabel) {
 
 function flashClickedConfirmation(button) {
   if (!button) return;
-  setButtonActiveState(button, true);
+  const baseLabel = button.dataset.baseLabel;
+  button.classList.add('is-active');
+  button.textContent = `✓ ${baseLabel}`;
   window.setTimeout(() => {
-    setButtonActiveState(button, false);
+    button.classList.remove('is-active');
+    button.textContent = baseLabel;
   }, 900);
 }
 
@@ -228,6 +235,9 @@ function renderSettings() {
   const maxBoxActive =
     currentSettings.roundedBackgroundEnabled && currentSettings.maxFontSizeToBox;
   setButtonActiveState(btnMaxFontBox, maxBoxActive, 'Max Font Size');
+  for (const btn of boxNudgeButtons) {
+    btn.disabled = !currentSettings.roundedBackgroundEnabled;
+  }
   windowColorSelect.value = currentSettings.windowColor;
   windowOpacitySelect.value = String(currentSettings.windowOpacityPct);
 
@@ -256,14 +266,14 @@ function renderSettings() {
   }
 
   const sourceLabel = liveFrameBounds.syncedFromYouTube
-    ? 'current video frame max'
+    ? 'current video max'
     : 'default frame max — open YouTube to sync live limit';
   if (lastAutoClampMessage) {
     fontBoundsNote.textContent = lastAutoClampMessage;
   } else if (effectiveSize !== null && effectiveSize <= minPx) {
     fontBoundsNote.textContent = `Readability min reached (${minPx} px). Max: ${maxPx} px (${sourceLabel}).`;
   } else if (effectiveSize !== null && effectiveSize >= maxPx) {
-    fontBoundsNote.textContent = `Video frame max reached (${maxPx} px). Min: ${minPx} px (readability floor).`;
+    fontBoundsNote.textContent = `Current video max reached (${maxPx} px). Min: ${minPx} px (readability floor).`;
   } else {
     fontBoundsNote.textContent = `Range: ${minPx} px (readability min) – ${maxPx} px (${sourceLabel}).`;
   }
@@ -431,6 +441,15 @@ async function init() {
     renderSettings();
   });
 
+  for (const btn of boxNudgeButtons) {
+    btn.addEventListener('click', async () => {
+      currentSettings = await saveSettings({
+        captionBox: nudgeCaptionBox(currentSettings.captionBox, btn.dataset.boxNudge)
+      });
+      renderSettings();
+    });
+  }
+
   btnMaxFontBox.addEventListener('click', async () => {
     const nextMax = !(
       currentSettings.roundedBackgroundEnabled && currentSettings.maxFontSizeToBox
@@ -477,6 +496,8 @@ async function init() {
   });
 
   const commitFontSizeInput = async () => {
+    if (!fontSizeDirty) return;
+    fontSizeDirty = false;
     const digitsOnly = fontSizeInput.value.replace(/[^0-9]/g, '');
     fontSizeInput.value = digitsOnly;
 
@@ -535,33 +556,21 @@ async function init() {
   };
 
   fontSizeInput.addEventListener('input', () => {
+    fontSizeDirty = true;
     const cleaned = fontSizeInput.value.replace(/[^0-9]/g, '');
     if (fontSizeInput.value !== cleaned) {
       fontSizeInput.value = cleaned;
     }
-    if (fontSizeDebounceId) window.clearTimeout(fontSizeDebounceId);
-    fontSizeDebounceId = window.setTimeout(() => {
-      fontSizeDebounceId = null;
-      commitFontSizeInput();
-    }, 400);
   });
 
   fontSizeInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
-      if (fontSizeDebounceId) {
-        window.clearTimeout(fontSizeDebounceId);
-        fontSizeDebounceId = null;
-      }
-      commitFontSizeInput();
+      e.preventDefault();
       fontSizeInput.blur();
     }
   });
 
   fontSizeInput.addEventListener('blur', () => {
-    if (fontSizeDebounceId) {
-      window.clearTimeout(fontSizeDebounceId);
-      fontSizeDebounceId = null;
-    }
     commitFontSizeInput();
   });
 
@@ -651,9 +660,11 @@ async function init() {
   helpSearchInput.addEventListener('input', filterHelpTopics);
 
   chrome?.storage?.onChanged.addListener((changes, areaName) => {
-    if (areaName !== 'local' || !changes.margotint_settings_v1?.newValue) return;
-    currentSettings = changes.margotint_settings_v1.newValue;
+    if (areaName !== 'local' || !changes.margotint_settings_v1) return;
+    currentSettings = sanitizeSettings(changes.margotint_settings_v1.newValue);
     renderSettings();
+    window.clearTimeout(boundsSyncId);
+    boundsSyncId = window.setTimeout(syncLiveYouTubeBounds, 100);
   });
 
   syncLiveYouTubeBounds();

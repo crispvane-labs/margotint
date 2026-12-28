@@ -121,8 +121,9 @@ export function sanitizeHexColor(value, fallback = DEFAULT_SETTINGS.outlineColor
 
 export function sanitizeCaptionBox(raw) {
   const input = raw && typeof raw === 'object' ? raw : {};
-  const minW = 0.15;
-  const minH = 0.08;
+  // Percentage floors stay below live 120x44 pixel minima even on 4K/8K frames
+  const minW = 0.01;
+  const minH = 0.01;
 
   const widthPct = Number(
     clampNumber(input.widthPct, minW, 1, DEFAULT_CAPTION_BOX.widthPct).toFixed(4)
@@ -148,6 +149,30 @@ export function sanitizeCaptionBox(raw) {
   );
 
   return { leftPct, topPct, widthPct, heightPct };
+}
+
+export const BOX_NUDGE_STEP = 0.05;
+
+const BOX_NUDGES = Object.freeze({
+  up: ['topPct', -BOX_NUDGE_STEP],
+  down: ['topPct', BOX_NUDGE_STEP],
+  left: ['leftPct', -BOX_NUDGE_STEP],
+  right: ['leftPct', BOX_NUDGE_STEP],
+  shorter: ['heightPct', -BOX_NUDGE_STEP],
+  taller: ['heightPct', BOX_NUDGE_STEP],
+  narrower: ['widthPct', -BOX_NUDGE_STEP],
+  wider: ['widthPct', BOX_NUDGE_STEP]
+});
+
+/**
+ * Move or resize the caption box one step, clamped inside the video frame.
+ * Keyboard and single-click alternative to dragging (WCAG 2.2 SC 2.1.1, 2.5.7).
+ */
+export function nudgeCaptionBox(box, action) {
+  const safe = sanitizeCaptionBox(box);
+  if (!Object.hasOwn(BOX_NUDGES, action)) return safe;
+  const [key, delta] = BOX_NUDGES[action];
+  return sanitizeCaptionBox({ ...safe, [key]: safe[key] + delta });
 }
 
 function pickCaptionColor(val, fallback) {
@@ -256,10 +281,19 @@ export async function loadSettings(storageArea = globalThis.chrome?.storage?.loc
   return sanitizeSettings(result?.[STORAGE_KEY]);
 }
 
-export async function saveSettings(
+// Serializes read-modify-write cycles so overlapping saves never drop a change.
+let saveQueue = Promise.resolve();
+
+export function saveSettings(
   partial,
   storageArea = globalThis.chrome?.storage?.local
 ) {
+  const run = saveQueue.then(() => writeSettings(partial, storageArea));
+  saveQueue = run.catch(() => {});
+  return run;
+}
+
+async function writeSettings(partial, storageArea) {
   const current = await loadSettings(storageArea);
   const next = sanitizeSettings({ ...current, ...(partial || {}) });
   if (storageArea && typeof storageArea.set === 'function') {

@@ -1,14 +1,18 @@
 {
   "manifest_version": 3,
-  "name": "MargoTint — YouTube Captions",
+  "name": "MargoTint",
   "version": "0.1.0",
+  "minimum_chrome_version": "123",
   "description": "Customize YouTube caption outline thickness, outline colour, rounded background box, and frame-clamped font size.",
   "permissions": [
     "storage"
   ],
+  "content_security_policy": {
+    "extension_pages": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+  },
   "action": {
     "default_popup": "src/popup/popup.html",
-    "default_title": "MargoTint — YouTube Captions",
+    "default_title": "MargoTint",
     "default_icon": {
       "16": "assets/icons/icon16.png",
       "48": "assets/icons/icon48.png",
@@ -32,6 +36,7 @@
       ],
       "js": [
         "src/content/selectors.js",
+        "src/content/settingsGuard.js",
         "src/content/captionBounds.js",
         "src/content/captionStyler.js",
         "src/content/resizableBox.js",

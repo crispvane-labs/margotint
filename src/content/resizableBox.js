@@ -22,7 +22,7 @@
   const BOX_LIMITS = Object.freeze({
     MIN_WIDTH_PX: 120,
     MIN_HEIGHT_PX: 44,
-    MIN_BOX_FONT_PX: 10,
+    MIN_BOX_FONT_PX: 14,
     MAX_BOX_FONT_PX: 200,
     BOX_PADDING_X_PX: 28,
     BOX_PADDING_Y_PX: 16
@@ -67,7 +67,7 @@
         typeof input.widthPct === 'number' && Number.isFinite(input.widthPct)
           ? input.widthPct
           : DEFAULT_BOX.widthPct,
-        0.15,
+        0.01,
         1
       ).toFixed(4)
     );
@@ -76,7 +76,7 @@
         typeof input.heightPct === 'number' && Number.isFinite(input.heightPct)
           ? input.heightPct
           : DEFAULT_BOX.heightPct,
-        0.08,
+        0.01,
         1
       ).toFixed(4)
     );
@@ -345,6 +345,13 @@
     return fixedPx;
   }
 
+  function getCaptionWindows(player) {
+    const selectors = ns.selectors || { CAPTION_WINDOW: '.caption-window' };
+    return player && typeof player.querySelectorAll === 'function'
+      ? Array.from(player.querySelectorAll(selectors.CAPTION_WINDOW))
+      : [];
+  }
+
   function readCaptionWindowText(captionWin) {
     if (!captionWin) return '';
     const selectors = ns.selectors || { CAPTION_SEGMENT: '.ytp-caption-segment' };
@@ -360,9 +367,9 @@
     return (captionWin.textContent || '').trim();
   }
 
-  function syncPagedCaptionText(captionWin) {
+  function syncPagedCaptionText(captionWins) {
     if (!pagedTextEl || !overlayFrame) return;
-    const rawText = readCaptionWindowText(captionWin);
+    const rawText = captionWins.map(readCaptionWindowText).filter(Boolean).join(' ');
 
     if (!rawText) {
       lastRawCaptionText = '';
@@ -371,6 +378,10 @@
       return;
     }
 
+    if (captionWins.length > 1 && rawText !== lastRawCaptionText) {
+      lastRawCaptionText = '';
+      pageWords = [];
+    }
     const newWords = extractNewWords(lastRawCaptionText, rawText);
     lastRawCaptionText = rawText;
 
@@ -439,12 +450,15 @@
       '.frame.is-fullscreen::before {',
       '  border-color: transparent !important;',
       '}',
+      '.frame.is-fullscreen .edge {',
+      '  pointer-events: none !important;',
+      '}',
       '.paged-text {',
       '  position: absolute;',
       '  inset: 8px 14px;',
       '  overflow: hidden;',
       '  pointer-events: none;',
-      '  text-align: left;',
+      '  text-align: start;',
       '  word-break: break-word;',
       '  overflow-wrap: break-word;',
       '  line-height: 1.25;',
@@ -514,6 +528,7 @@
 
   function unmountOverlay(doc) {
     detachHoverListeners();
+    activeDrag?.release();
     if (overlayHost && typeof overlayHost.remove === 'function') {
       overlayHost.remove();
     } else if (doc && typeof doc.getElementById === 'function') {
@@ -552,6 +567,7 @@
 
     const textLayer = doc.createElement('div');
     textLayer.className = 'paged-text';
+    textLayer.dir = 'auto';
     frame.appendChild(textLayer);
 
     for (const edgeName of Object.keys(EDGE_CURSORS)) {
@@ -592,12 +608,7 @@
         applyBoxCssVars(doc, nextBox);
         positionOverlayFrame(nextBox);
         applyFixedBoxFontSize(doc, player, nextBox, latestMaxFontMode, latestUserFontPx);
-        const selectors = ns.selectors || { CAPTION_WINDOW: '.caption-window' };
-        const win =
-          typeof player.querySelector === 'function'
-            ? player.querySelector(selectors.CAPTION_WINDOW)
-            : null;
-        syncPagedCaptionText(win);
+        syncPagedCaptionText(getCaptionWindows(player));
         if (typeof onBoxChangeCallback === 'function') {
           onBoxChangeCallback(nextBox);
         }
@@ -606,14 +617,10 @@
       const handleWindowEnd = (e) => {
         if (!activeDrag || activeDrag.pointerId !== e.pointerId) return;
         blockClick(e);
+        activeDrag.release();
         activeDrag = null;
         frame.classList.remove('is-dragging');
         frame.classList.remove('is-hovered');
-        if (typeof root.removeEventListener === 'function') {
-          root.removeEventListener('pointermove', handleWindowMove, true);
-          root.removeEventListener('pointerup', handleWindowEnd, true);
-          root.removeEventListener('pointercancel', handleWindowEnd, true);
-        }
         if (typeof onBoxCommitCallback === 'function') {
           onBoxCommitCallback({ ...latestBox });
         }
@@ -621,6 +628,7 @@
 
       handle.addEventListener('pointerdown', (e) => {
         blockClick(e);
+        if (e.button !== 0 || activeDrag) return;
         const rect = player.getBoundingClientRect();
         if (rect.width <= 0 || rect.height <= 0) return;
 
@@ -631,7 +639,13 @@
           startY: e.clientY,
           startBox: { ...latestBox },
           playerWidth: rect.width,
-          playerHeight: rect.height
+          playerHeight: rect.height,
+          release() {
+            if (typeof root.removeEventListener !== 'function') return;
+            root.removeEventListener('pointermove', handleWindowMove, true);
+            root.removeEventListener('pointerup', handleWindowEnd, true);
+            root.removeEventListener('pointercancel', handleWindowEnd, true);
+          }
         };
         frame.classList.add('is-dragging');
         if (typeof handle.setPointerCapture === 'function') {
@@ -672,11 +686,7 @@
       return { active: false };
     }
 
-    const selectors = ns.selectors || { CAPTION_WINDOW: '.caption-window' };
-    const captionWin =
-      typeof player.querySelector === 'function'
-        ? player.querySelector(selectors.CAPTION_WINDOW)
-        : null;
+    const captionWins = getCaptionWindows(player);
 
     if (!activeDrag) {
       latestBox = sanitizeBox(safe.captionBox);
@@ -691,8 +701,7 @@
     onBoxChangeCallback = callbacks?.onChange || null;
     onBoxCommitCallback = callbacks?.onCommit || null;
 
-    if (!captionWin) {
-      // Hide resize handles cleanly when no captions are currently displayed
+    if (captionWins.length === 0 && !activeDrag) {
       unmountOverlay(doc);
       return { active: true, overlayVisible: false, box: latestBox };
     }
@@ -745,7 +754,7 @@
       latestMaxFontMode,
       latestUserFontPx
     );
-    syncPagedCaptionText(captionWin);
+    syncPagedCaptionText(captionWins);
 
     return { active: true, overlayVisible: true, box: latestBox, fixedFontSizePx: fixedPx };
   }
@@ -763,6 +772,7 @@
     extractNewWords,
     appendWordsWithPageTurn,
     applyFixedBoxFontSize,
+    buildOverlayCss,
     isPointInsideBox,
     isPlayerFullscreen,
     syncResizableBox,

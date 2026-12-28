@@ -4,6 +4,7 @@
  */
 
 :root {
+  color-scheme: light;
   --bg: #FFFFFF;
   --fg: #000000;
   --btn-bg: #000000;
@@ -12,6 +13,10 @@
   --btn-active-fg: #000000;
   --btn-active-border: #000000;
   --border-color: #000000;
+}
+
+html:has(body[data-theme="dark"]) {
+  color-scheme: dark;
 }
 
 body[data-theme="dark"] {
@@ -260,6 +265,27 @@ body {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+
+.nudge-groups {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.btn-nudge {
+  padding: 5px 6px;
+  font-size: 11px;
+}
+
+.app-footer {
+  padding: 8px 14px;
+  border-top: 1.5px solid var(--border-color);
+  font-size: 11px;
+}
+
+.app-footer a {
+  color: var(--fg);
 }
 
 .button-group .btn {
