@@ -151,30 +151,6 @@ export function sanitizeCaptionBox(raw) {
   return { leftPct, topPct, widthPct, heightPct };
 }
 
-export const BOX_NUDGE_STEP = 0.05;
-
-const BOX_NUDGES = Object.freeze({
-  up: ['topPct', -BOX_NUDGE_STEP],
-  down: ['topPct', BOX_NUDGE_STEP],
-  left: ['leftPct', -BOX_NUDGE_STEP],
-  right: ['leftPct', BOX_NUDGE_STEP],
-  shorter: ['heightPct', -BOX_NUDGE_STEP],
-  taller: ['heightPct', BOX_NUDGE_STEP],
-  narrower: ['widthPct', -BOX_NUDGE_STEP],
-  wider: ['widthPct', BOX_NUDGE_STEP]
-});
-
-/**
- * Move or resize the caption box one step, clamped inside the video frame.
- * Keyboard and single-click alternative to dragging (WCAG 2.2 SC 2.1.1, 2.5.7).
- */
-export function nudgeCaptionBox(box, action) {
-  const safe = sanitizeCaptionBox(box);
-  if (!Object.hasOwn(BOX_NUDGES, action)) return safe;
-  const [key, delta] = BOX_NUDGES[action];
-  return sanitizeCaptionBox({ ...safe, [key]: safe[key] + delta });
-}
-
 function pickCaptionColor(val, fallback) {
   const clean = sanitizeHexColor(val, fallback);
   return VALID_CAPTION_COLORS.has(clean) ? clean : fallback;

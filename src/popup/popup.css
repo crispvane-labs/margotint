@@ -267,17 +267,6 @@ body {
   gap: 6px;
 }
 
-.nudge-groups {
-  display: grid;
-  gap: 6px;
-  margin-top: 8px;
-}
-
-.btn-nudge {
-  padding: 5px 6px;
-  font-size: 11px;
-}
-
 .app-footer {
   padding: 8px 14px;
   border-top: 1.5px solid var(--border-color);

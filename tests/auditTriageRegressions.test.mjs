@@ -12,9 +12,7 @@ import { execFileSync } from 'node:child_process';
 
 import { compileSearchQuery } from '../src/shared/searchQueryParser.js';
 import {
-  DEFAULT_CAPTION_BOX,
   loadSettings,
-  nudgeCaptionBox,
   sanitizeCaptionBox,
   sanitizeSettings,
   saveSettings
@@ -105,17 +103,8 @@ test('Triage-4: overlapping saveSettings calls serialize cleanly without droppin
   assert.deepEqual([saved.fontColor, saved.fontFamily], ['#FF0000', 'casual']);
 });
 
-test('Triage-5: WCAG 2.2 keyboard nudge controls clamp strictly inside video frame', () => {
-  assert.equal(nudgeCaptionBox(DEFAULT_CAPTION_BOX, 'up').topPct, 0.67);
-  assert.equal(nudgeCaptionBox(DEFAULT_CAPTION_BOX, 'narrower').widthPct, 0.65);
-  assert.deepEqual(nudgeCaptionBox(DEFAULT_CAPTION_BOX, 'toString'), {
-    ...DEFAULT_CAPTION_BOX
-  });
-
-  const buttons = [
-    ...read('src/popup/popup.html').matchAll(/data-box-nudge="(\w+)" aria-label="[^"]+"/g)
-  ];
-  assert.equal(buttons.length, 8);
+test('Triage-5: popup omits box nudge buttons', () => {
+  assert.equal(read('src/popup/popup.html').includes('data-box-nudge'), false);
 });
 
 test('Triage-6: fullscreen hides alternating dotted frame and disables invisible drag handles', () => {

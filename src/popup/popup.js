@@ -16,7 +16,6 @@ import {
   LIMITS,
   OUTLINE_PRESET_COLORS,
   loadSettings,
-  nudgeCaptionBox,
   sanitizeSettings,
   saveSettings
 } from '../shared/settingsSchema.js';
@@ -52,7 +51,6 @@ const bgOpacitySelect = document.getElementById('bg-opacity-select');
 const btnToggleRoundedBg = document.getElementById('btn-toggle-rounded-bg');
 const btnResetBox = document.getElementById('btn-reset-box');
 const btnMaxFontBox = document.getElementById('btn-max-font-box');
-const boxNudgeButtons = Array.from(document.querySelectorAll('[data-box-nudge]'));
 const windowColorSelect = document.getElementById('window-color-select');
 const windowOpacitySelect = document.getElementById('window-opacity-select');
 
@@ -235,9 +233,6 @@ function renderSettings() {
   const maxBoxActive =
     currentSettings.roundedBackgroundEnabled && currentSettings.maxFontSizeToBox;
   setButtonActiveState(btnMaxFontBox, maxBoxActive, 'Max Font Size');
-  for (const btn of boxNudgeButtons) {
-    btn.disabled = !currentSettings.roundedBackgroundEnabled;
-  }
   windowColorSelect.value = currentSettings.windowColor;
   windowOpacitySelect.value = String(currentSettings.windowOpacityPct);
 
@@ -440,15 +435,6 @@ async function init() {
     });
     renderSettings();
   });
-
-  for (const btn of boxNudgeButtons) {
-    btn.addEventListener('click', async () => {
-      currentSettings = await saveSettings({
-        captionBox: nudgeCaptionBox(currentSettings.captionBox, btn.dataset.boxNudge)
-      });
-      renderSettings();
-    });
-  }
 
   btnMaxFontBox.addEventListener('click', async () => {
     const nextMax = !(

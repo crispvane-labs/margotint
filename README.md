@@ -4,7 +4,7 @@ A local-first, zero-PII Chrome Manifest V3 extension for customizing YouTube cap
 
 ## Features
 
-- **Background & Box:** Rounded caption box with `0%`–`100%` background & window opacity, hover-only alternating black/white dotted borders (auto-hidden and non-interactive in fullscreen), drag borders to resize, drag corners with a hand cursor to reposition, plus 8 keyboard-accessible Move/Resize nudge buttons in the popup (WCAG 2.2 AA).
+- **Background & Box:** Rounded caption box with `0%`–`100%` background & window opacity, hover-only alternating black/white dotted borders (auto-hidden and non-interactive in fullscreen), drag borders to resize, and drag corners with a hand cursor to reposition inside the video frame.
 - **Font & Size:** Nine alphabetically sorted font families including **Dyslexie** and **OpenDyslexic** (not bundled; used when installed on your device), custom font colour/opacity, and a digits-only **`Enter px`** fixed font-size input (strict `14 px` readability floor and live box/frame ceiling) with top-left page-turning when words fill the box.
 - **Outline & Edge:** Outline thickness (`0.0 px`–`18.0 px`, `0.5 px` steps), **Outline None** + custom hex colour/presets (`-webkit-text-stroke` + `paint-order: stroke fill`), and em-scaled Character Edge Styles (`None`, `Drop shadow`, `Raised`, `Depressed`).
 - **Accessible Monochrome UI:** Pure `#000000` / `#FFFFFF` Light, Dark, and Auto (OS-following) modes, unassigned-by-default keyboard shortcuts (`Shortcut Mapping`), and linear-time Boolean-operator Help search (`AND`, `OR`, `NOT`, `"phrase"`, `*`, `?`).
