@@ -1,6 +1,7 @@
 /**
- * MargoTint — Settings Schema, Strict Sanitizer & Storage Helpers
+ * MargoTint — Unified Settings Schema, Strict Sanitizer & Storage Helpers
  * Zero-PII local-only configuration stored in chrome.storage.local.
+ * All caption settings live in one flat unified schema (zero duplicate sandboxes).
  */
 
 export const STORAGE_KEY = 'margotint_settings_v1';
@@ -8,6 +9,7 @@ export const STORAGE_KEY = 'margotint_settings_v1';
 export const THEME_MODES = Object.freeze(['auto', 'light', 'dark']);
 
 export const OUTLINE_PRESET_COLORS = Object.freeze([
+  { label: 'None', hex: null },
   { label: 'Black', hex: '#000000' },
   { label: 'White', hex: '#FFFFFF' },
   { label: 'Yellow', hex: '#FFD600' },
@@ -16,9 +18,42 @@ export const OUTLINE_PRESET_COLORS = Object.freeze([
   { label: 'Green', hex: '#00E676' }
 ]);
 
+export const FONT_FAMILIES = Object.freeze([
+  { value: 'casual', label: 'Casual' },
+  { value: 'cursive', label: 'Cursive' },
+  { value: 'dyslexie', label: 'Dyslexie' },
+  { value: 'monospaced-sans', label: 'Monospaced Sans-Serif' },
+  { value: 'monospaced-serif', label: 'Monospaced Serif' },
+  { value: 'opendyslexic', label: 'OpenDyslexic' },
+  { value: 'proportional-sans', label: 'Proportional Sans-Serif' },
+  { value: 'proportional-serif', label: 'Proportional Serif' },
+  { value: 'small-caps', label: 'Small Capitals' }
+]);
+
+export const CAPTION_COLORS = Object.freeze([
+  { value: '#FFFFFF', label: 'White' },
+  { value: '#FFFF00', label: 'Yellow' },
+  { value: '#00FF00', label: 'Green' },
+  { value: '#00FFFF', label: 'Cyan' },
+  { value: '#0000FF', label: 'Blue' },
+  { value: '#FF00FF', label: 'Magenta' },
+  { value: '#FF0000', label: 'Red' },
+  { value: '#000000', label: 'Black' }
+]);
+
+export const BACKGROUND_OPACITIES_PCT = Object.freeze([0, 25, 50, 75, 100]);
+export const FONT_OPACITIES_PCT = Object.freeze([25, 50, 75, 100]);
+
+export const CHARACTER_EDGE_STYLES = Object.freeze([
+  { value: 'none', label: 'None' },
+  { value: 'drop-shadow', label: 'Drop shadow' },
+  { value: 'raised', label: 'Raised' },
+  { value: 'depressed', label: 'Depressed' }
+]);
+
 export const LIMITS = Object.freeze({
   MIN_OUTLINE_THICKNESS_PX: 0,
-  MAX_OUTLINE_THICKNESS_PX: 6,
+  MAX_OUTLINE_THICKNESS_PX: 18,
   OUTLINE_THICKNESS_STEP_PX: 0.5,
   MIN_FONT_SIZE_PX: 14,
   MAX_FONT_SIZE_PX: 120,
@@ -33,22 +68,35 @@ export const DEFAULT_CAPTION_BOX = Object.freeze({
 });
 
 export const DEFAULT_SETTINGS = Object.freeze({
-  schemaVersion: 1,
+  schemaVersion: 2,
   enabled: true,
-  outlineThicknessPx: 1.5,
-  outlineColor: '#000000',
+  // Background & Box
+  backgroundColor: '#000000',
+  backgroundOpacityPct: 75,
   roundedBackgroundEnabled: true,
   captionBox: DEFAULT_CAPTION_BOX,
-  fontSizePx: null, // null = YouTube default until user presses + or -
-  showOnPlayerQuickControls: true,
+  maxFontSizeToBox: false,
+  windowColor: '#000000',
+  windowOpacityPct: 0,
+  // Font & Size
+  fontColor: '#FFFFFF',
+  fontFamily: 'proportional-sans',
+  fontOpacityPct: 100,
+  fontSizePx: null,
+  // Outline & Edge
+  characterEdgeStyle: 'none',
+  outlineEnabled: true,
+  outlineColor: '#000000',
+  outlineThicknessPx: 1.5,
+  // App Settings
   themeMode: 'auto'
 });
 
 const HEX_COLOR_RE = /^#[0-9A-Fa-f]{6}$/;
+const VALID_FONT_FAMILIES = new Set(FONT_FAMILIES.map((f) => f.value));
+const VALID_CAPTION_COLORS = new Set(CAPTION_COLORS.map((c) => c.value));
+const VALID_EDGE_STYLES = new Set(CHARACTER_EDGE_STYLES.map((e) => e.value));
 
-/**
- * Clamp a finite number between min and max, falling back to fallbackValue.
- */
 function clampNumber(value, min, max, fallbackValue) {
   if (typeof value !== 'number' || !Number.isFinite(value)) {
     return fallbackValue;
@@ -56,16 +104,10 @@ function clampNumber(value, min, max, fallbackValue) {
   return Math.min(max, Math.max(min, value));
 }
 
-/**
- * Round a value to the nearest step (e.g., 0.5px for outline thickness).
- */
 function roundToStep(value, step) {
   return Math.round(value / step) * step;
 }
 
-/**
- * Validate and sanitize any hex color string strictly to uppercase #RRGGBB.
- */
 export function sanitizeHexColor(value, fallback = DEFAULT_SETTINGS.outlineColor) {
   if (typeof value !== 'string') {
     return fallback;
@@ -77,9 +119,6 @@ export function sanitizeHexColor(value, fallback = DEFAULT_SETTINGS.outlineColor
   return trimmed.toUpperCase();
 }
 
-/**
- * Validate and clamp normalized captionBox geometry strictly inside [0, 1].
- */
 export function sanitizeCaptionBox(raw) {
   const input = raw && typeof raw === 'object' ? raw : {};
   const minW = 0.15;
@@ -111,6 +150,15 @@ export function sanitizeCaptionBox(raw) {
   return { leftPct, topPct, widthPct, heightPct };
 }
 
+function pickCaptionColor(val, fallback) {
+  const clean = sanitizeHexColor(val, fallback);
+  return VALID_CAPTION_COLORS.has(clean) ? clean : fallback;
+}
+
+function pickAllowedNum(val, allowed, fallback) {
+  return typeof val === 'number' && allowed.includes(val) ? val : fallback;
+}
+
 /**
  * Validate and normalize an arbitrary partial or persisted settings object.
  */
@@ -126,6 +174,11 @@ export function sanitizeSettings(raw) {
   const outlineThicknessPx = Number(
     roundToStep(rawOutline, LIMITS.OUTLINE_THICKNESS_STEP_PX).toFixed(1)
   );
+
+  const outlineEnabled =
+    typeof input.outlineEnabled === 'boolean'
+      ? input.outlineEnabled
+      : outlineThicknessPx > 0;
 
   let fontSizePx = null;
   if (input.fontSizePx !== null && input.fontSizePx !== undefined) {
@@ -143,29 +196,58 @@ export function sanitizeSettings(raw) {
       ? input.themeMode
       : DEFAULT_SETTINGS.themeMode;
 
+  const fontFamily = VALID_FONT_FAMILIES.has(input.fontFamily)
+    ? input.fontFamily
+    : DEFAULT_SETTINGS.fontFamily;
+
+  const characterEdgeStyle = VALID_EDGE_STYLES.has(input.characterEdgeStyle)
+    ? input.characterEdgeStyle
+    : DEFAULT_SETTINGS.characterEdgeStyle;
+
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     enabled:
       typeof input.enabled === 'boolean' ? input.enabled : DEFAULT_SETTINGS.enabled,
-    outlineThicknessPx,
-    outlineColor: sanitizeHexColor(input.outlineColor, DEFAULT_SETTINGS.outlineColor),
+    backgroundColor: pickCaptionColor(
+      input.backgroundColor,
+      DEFAULT_SETTINGS.backgroundColor
+    ),
+    backgroundOpacityPct: pickAllowedNum(
+      input.backgroundOpacityPct,
+      BACKGROUND_OPACITIES_PCT,
+      DEFAULT_SETTINGS.backgroundOpacityPct
+    ),
     roundedBackgroundEnabled:
       typeof input.roundedBackgroundEnabled === 'boolean'
         ? input.roundedBackgroundEnabled
         : DEFAULT_SETTINGS.roundedBackgroundEnabled,
     captionBox: sanitizeCaptionBox(input.captionBox),
+    maxFontSizeToBox:
+      typeof input.maxFontSizeToBox === 'boolean'
+        ? input.maxFontSizeToBox
+        : DEFAULT_SETTINGS.maxFontSizeToBox,
+    windowColor: pickCaptionColor(input.windowColor, DEFAULT_SETTINGS.windowColor),
+    windowOpacityPct: pickAllowedNum(
+      input.windowOpacityPct,
+      BACKGROUND_OPACITIES_PCT,
+      DEFAULT_SETTINGS.windowOpacityPct
+    ),
+    fontColor: pickCaptionColor(input.fontColor, DEFAULT_SETTINGS.fontColor),
+    fontFamily,
+    fontOpacityPct: pickAllowedNum(
+      input.fontOpacityPct,
+      FONT_OPACITIES_PCT,
+      DEFAULT_SETTINGS.fontOpacityPct
+    ),
     fontSizePx,
-    showOnPlayerQuickControls:
-      typeof input.showOnPlayerQuickControls === 'boolean'
-        ? input.showOnPlayerQuickControls
-        : DEFAULT_SETTINGS.showOnPlayerQuickControls,
+    characterEdgeStyle,
+    outlineEnabled,
+    outlineColor: sanitizeHexColor(input.outlineColor, DEFAULT_SETTINGS.outlineColor),
+    outlineThicknessPx,
     themeMode
   };
 }
 
-/**
- * Load sanitized settings from chrome.storage.local (or a provided storage adapter).
- */
 export async function loadSettings(storageArea = globalThis.chrome?.storage?.local) {
   if (!storageArea || typeof storageArea.get !== 'function') {
     return { ...DEFAULT_SETTINGS };
@@ -174,9 +256,6 @@ export async function loadSettings(storageArea = globalThis.chrome?.storage?.loc
   return sanitizeSettings(result?.[STORAGE_KEY]);
 }
 
-/**
- * Merge and save sanitized settings into chrome.storage.local.
- */
 export async function saveSettings(
   partial,
   storageArea = globalThis.chrome?.storage?.local

@@ -11,7 +11,6 @@
   const selectors = root.__MARGOTINT__?.selectors;
   const bounds = root.__MARGOTINT__?.captionBounds;
   const styler = root.__MARGOTINT__?.captionStyler;
-  const quickPill = root.__MARGOTINT__?.quickPill;
   const resizableBox = root.__MARGOTINT__?.resizableBox;
   if (!styler || !bounds || !selectors) return;
 
@@ -55,18 +54,50 @@
   }
 
   function persistPartialSettings(partial) {
+    if (chrome?.storage?.local) {
+      chrome.storage.local.get(STORAGE_KEY, (result) => {
+        if (chrome.runtime?.lastError) return;
+        const stored = result?.[STORAGE_KEY] || {};
+        const next = { ...stored, ...(latestSettings || {}), ...partial };
+        latestSettings = next;
+        applyCurrent();
+        chrome.storage.local.set({ [STORAGE_KEY]: next });
+      });
+      return;
+    }
     const next = { ...(latestSettings || {}), ...partial };
     latestSettings = next;
     applyCurrent();
-    if (chrome?.storage?.local) {
-      chrome.storage.local.set({ [STORAGE_KEY]: next });
-    }
   }
 
   function handleQuickPillAction(action) {
     if (action === 'toggle-bg') {
-      const currentBg = latestSettings?.roundedBackgroundEnabled !== false;
-      persistPartialSettings({ roundedBackgroundEnabled: !currentBg });
+      const nextBgOn = latestSettings?.roundedBackgroundEnabled === false;
+      const currentOpacity = latestSettings?.backgroundOpacityPct ?? 75;
+      persistPartialSettings({
+        roundedBackgroundEnabled: nextBgOn,
+        maxFontSizeToBox: nextBgOn ? Boolean(latestSettings?.maxFontSizeToBox) : false,
+        backgroundOpacityPct: nextBgOn
+          ? currentOpacity === 0
+            ? 75
+            : currentOpacity
+          : 0
+      });
+      return;
+    }
+
+    if (action === 'toggle-max-font') {
+      const nextMax = !(
+        latestSettings?.roundedBackgroundEnabled !== false &&
+        latestSettings?.maxFontSizeToBox === true
+      );
+      const currentOpacity = latestSettings?.backgroundOpacityPct ?? 75;
+      persistPartialSettings({
+        roundedBackgroundEnabled: true,
+        maxFontSizeToBox: nextMax,
+        backgroundOpacityPct:
+          nextMax && currentOpacity === 0 ? 75 : currentOpacity
+      });
       return;
     }
 
@@ -77,7 +108,10 @@
         direction,
         currentMaxFontSizePx
       );
-      persistPartialSettings({ fontSizePx: stepped.effectivePx });
+      persistPartialSettings({
+        fontSizePx: stepped.effectivePx,
+        maxFontSizeToBox: false
+      });
     }
   }
 
@@ -119,21 +153,6 @@
       });
     }
     attachCaptionObserver(player);
-    if (quickPill) {
-      quickPill.syncQuickPill(
-        document,
-        player,
-        latestSettings,
-        {
-          playerWidth: lastPlayerWidth,
-          playerHeight: lastPlayerHeight,
-          effectiveFontSizePx: applied.effectiveFontSizePx ?? null,
-          atMinFontSize: Boolean(applied.atMinFontSize),
-          atMaxFontSize: Boolean(applied.atMaxFontSize)
-        },
-        handleQuickPillAction
-      );
-    }
     return applied;
   }
 
@@ -183,12 +202,53 @@
     }
     if (message?.type === 'MARGOTINT_GET_BOUNDS') {
       const applied = applyCurrent();
+      const player = findActivePlayer();
+      const boxOn = latestSettings?.roundedBackgroundEnabled !== false;
+      const fixedBoxPx =
+        boxOn && resizableBox && player
+          ? resizableBox.applyFixedBoxFontSize(
+              document,
+              player,
+              latestSettings?.captionBox,
+              latestSettings?.maxFontSizeToBox === true,
+              latestSettings?.fontSizePx
+            )
+          : null;
       sendResponse({
         minFontSizePx: bounds.BOUNDS.MIN_READABLE_FONT_SIZE_PX,
         maxFontSizePx: currentMaxFontSizePx,
-        effectiveFontSizePx: applied.effectiveFontSizePx ?? null,
+        effectiveFontSizePx: fixedBoxPx ?? applied.effectiveFontSizePx ?? null,
         playerWidth: lastPlayerWidth,
         playerHeight: lastPlayerHeight
+      });
+      return false;
+    }
+    if (message?.type === 'MARGOTINT_APPLY_FONT_SIZE') {
+      measurePlayerBounds();
+      const player = findActivePlayer();
+      const requestedPx = Number(message.requestedPx);
+      const boxOn = latestSettings?.roundedBackgroundEnabled !== false;
+
+      let fittedPx;
+      if (boxOn && resizableBox && player) {
+        const rect = player.getBoundingClientRect();
+        const safeBox = resizableBox.sanitizeBox(latestSettings?.captionBox);
+        const boxH = rect.height > 0 ? rect.height * safeBox.heightPct : 110;
+        const maxSingleLinePx = resizableBox.computeMaxSingleLineFontPx(boxH);
+        const minPx = bounds.BOUNDS.MIN_READABLE_FONT_SIZE_PX;
+        fittedPx = Math.max(
+          minPx,
+          Math.min(maxSingleLinePx, Math.round(requestedPx))
+        );
+      } else {
+        fittedPx = bounds.clampFontSizePx(requestedPx, currentMaxFontSizePx).effectivePx;
+      }
+
+      sendResponse({
+        fittedPx,
+        clamped: Number.isFinite(requestedPx) && fittedPx < requestedPx,
+        minFontSizePx: bounds.BOUNDS.MIN_READABLE_FONT_SIZE_PX,
+        maxFontSizePx: currentMaxFontSizePx
       });
       return false;
     }

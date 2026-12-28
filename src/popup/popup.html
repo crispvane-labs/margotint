@@ -42,10 +42,11 @@
   </header>
 
   <main class="app-main" role="main">
-    <!-- CONTROLS VIEW -->
+    <!-- CONTROLS VIEW (Organized by category alphabetically, then alphabetically within each category) -->
     <section id="view-controls" class="view-panel" aria-labelledby="controls-heading">
       <h2 id="controls-heading" class="section-heading">Caption Controls</h2>
 
+      <!-- Master Toggle -->
       <div class="control-card">
         <div class="control-row">
           <span class="control-label">Custom Caption Styling</span>
@@ -62,116 +63,166 @@
         </p>
       </div>
 
-      <div class="control-card">
-        <div class="control-row">
-          <label for="outline-thickness-range" class="control-label">Outline Thickness</label>
-          <span id="outline-thickness-value" class="value-badge" aria-live="polite">1.5 px</span>
+      <!-- CATEGORY 1: BACKGROUND & BOX (Alphabetical) -->
+      <div class="control-card" aria-labelledby="cat-bg-heading">
+        <h3 id="cat-bg-heading" class="subsection-heading">Background &amp; Box</h3>
+
+        <div class="yt-option-row">
+          <label for="bg-color-select" class="yt-option-label">Background Colour</label>
+          <select id="bg-color-select" class="select-input"></select>
         </div>
-        <div class="stepper-row">
+
+        <div class="yt-option-row">
+          <label for="bg-opacity-select" class="yt-option-label">Background Opacity</label>
+          <select id="bg-opacity-select" class="select-input"></select>
+        </div>
+
+        <div class="yt-option-row yt-option-row-stack">
+          <div class="control-row">
+            <span class="yt-option-label">Resizable Caption Box</span>
+            <div class="button-group">
+              <button
+                type="button"
+                id="btn-toggle-rounded-bg"
+                class="btn"
+                data-base-label="On"
+                aria-pressed="true"
+              >On</button>
+              <button
+                type="button"
+                id="btn-reset-box"
+                class="btn"
+                data-base-label="Reset Box"
+              >Reset Box</button>
+            </div>
+          </div>
           <button
             type="button"
-            id="btn-outline-decrease"
-            class="btn btn-step"
-            data-base-label="−"
-            aria-label="Decrease outline thickness"
-          >−</button>
+            id="btn-max-font-box"
+            class="btn btn-full"
+            data-base-label="Max Font Size"
+            aria-pressed="false"
+          >Max Font Size</button>
+          <p class="body-text">
+            Hover any box border on YouTube to drag-resize (restricted to the video frame). Use Max Font Size to fill the caption box, or adjust Font Size manually.
+          </p>
+        </div>
+
+        <div class="yt-option-row">
+          <label for="window-color-select" class="yt-option-label">Window Colour</label>
+          <select id="window-color-select" class="select-input"></select>
+        </div>
+
+        <div class="yt-option-row">
+          <label for="window-opacity-select" class="yt-option-label">Window Opacity</label>
+          <select id="window-opacity-select" class="select-input"></select>
+        </div>
+      </div>
+
+      <!-- CATEGORY 2: FONT & SIZE (Alphabetical) -->
+      <div class="control-card" aria-labelledby="cat-font-heading">
+        <h3 id="cat-font-heading" class="subsection-heading">Font &amp; Size</h3>
+
+        <div class="yt-option-row">
+          <label for="font-color-select" class="yt-option-label">Font Colour</label>
+          <select id="font-color-select" class="select-input"></select>
+        </div>
+
+        <div class="yt-option-row">
+          <label for="font-family-select" class="yt-option-label">Font Family</label>
+          <select id="font-family-select" class="select-input"></select>
+        </div>
+
+        <div class="yt-option-row">
+          <label for="font-opacity-select" class="yt-option-label">Font Opacity</label>
+          <select id="font-opacity-select" class="select-input"></select>
+        </div>
+
+        <div class="yt-option-row yt-option-row-stack">
+          <div class="control-row">
+            <label for="font-size-input" class="yt-option-label">Font Size</label>
+            <span id="font-size-value" class="value-badge" aria-live="polite">Default</span>
+          </div>
           <input
-            type="range"
-            id="outline-thickness-range"
-            class="range-input"
-            min="0"
-            max="6"
-            step="0.5"
-            value="1.5"
-            aria-label="Outline thickness in pixels"
+            type="text"
+            id="font-size-input"
+            class="text-input font-size-input"
+            inputmode="numeric"
+            pattern="[0-9]*"
+            placeholder="Enter px"
+            autocomplete="off"
+            spellcheck="false"
+            aria-label="Caption font size in pixels"
           >
-          <button
-            type="button"
-            id="btn-outline-increase"
-            class="btn btn-step"
-            data-base-label="+"
-            aria-label="Increase outline thickness"
-          >+</button>
+          <p id="font-bounds-note" class="body-text" aria-live="polite">
+            Range: 14 px (readability min) – 48 px (frame max).
+          </p>
         </div>
       </div>
 
-      <div class="control-card">
-        <div class="control-row">
-          <label for="outline-color-picker" class="control-label">Outline Colour</label>
-          <div class="color-picker-wrap">
-            <span id="outline-color-hex" class="value-badge">#000000</span>
+      <!-- CATEGORY 3: OUTLINE & EDGE (Alphabetical) -->
+      <div class="control-card" aria-labelledby="cat-outline-heading">
+        <h3 id="cat-outline-heading" class="subsection-heading">Outline &amp; Edge</h3>
+
+        <div class="yt-option-row">
+          <label for="edge-style-select" class="yt-option-label">Character Edge Style</label>
+          <select id="edge-style-select" class="select-input"></select>
+        </div>
+
+        <div class="yt-option-row yt-option-row-stack">
+          <div class="control-row">
+            <label for="outline-color-picker" class="yt-option-label">Outline Colour</label>
+            <div class="color-picker-wrap">
+              <span id="outline-color-hex" class="value-badge">#000000</span>
+              <input
+                type="color"
+                id="outline-color-picker"
+                class="color-input"
+                value="#000000"
+                aria-label="Custom outline colour"
+              >
+            </div>
+          </div>
+          <div
+            id="outline-presets"
+            class="preset-grid"
+            role="group"
+            aria-label="Outline colour presets"
+          ></div>
+        </div>
+
+        <div class="yt-option-row yt-option-row-stack">
+          <div class="control-row">
+            <label for="outline-thickness-range" class="yt-option-label">Outline Thickness</label>
+            <span id="outline-thickness-value" class="value-badge" aria-live="polite">1.5 px</span>
+          </div>
+          <div class="stepper-row">
+            <button
+              type="button"
+              id="btn-outline-decrease"
+              class="btn btn-step"
+              data-base-label="−"
+              aria-label="Decrease outline thickness"
+            >−</button>
             <input
-              type="color"
-              id="outline-color-picker"
-              class="color-input"
-              value="#000000"
-              aria-label="Custom outline colour"
+              type="range"
+              id="outline-thickness-range"
+              class="range-input"
+              min="0"
+              max="18"
+              step="0.5"
+              value="1.5"
+              aria-label="Outline thickness in pixels"
             >
-          </div>
-        </div>
-        <div
-          id="outline-presets"
-          class="preset-grid"
-          role="group"
-          aria-label="Quick outline colour presets"
-        ></div>
-      </div>
-
-      <div class="control-card">
-        <div class="control-row">
-          <span class="control-label">Resizable Caption Box</span>
-          <div class="button-group">
             <button
               type="button"
-              id="btn-toggle-rounded-bg"
-              class="btn"
-              data-base-label="On"
-              aria-pressed="true"
-            >On</button>
-            <button
-              type="button"
-              id="btn-reset-box"
-              class="btn"
-              data-base-label="Reset Box"
-            >Reset Box</button>
+              id="btn-outline-increase"
+              class="btn btn-step"
+              data-base-label="+"
+              aria-label="Increase outline thickness"
+            >+</button>
           </div>
         </div>
-        <p class="body-text">
-          Hover any box border on YouTube to drag-resize (restricted to the video frame). Caption text auto-scales to fill 100% of the box.
-        </p>
-      </div>
-
-      <div class="control-card">
-        <div class="control-row">
-          <span class="control-label">Caption Font Size</span>
-          <span id="font-size-value" class="value-badge" aria-live="polite">Default</span>
-        </div>
-        <div class="button-group font-stepper-group">
-          <button
-            type="button"
-            id="btn-font-decrease"
-            class="btn"
-            data-base-label="− Smaller"
-            aria-label="Decrease caption font size"
-          >− Smaller</button>
-          <button
-            type="button"
-            id="btn-font-increase"
-            class="btn"
-            data-base-label="+ Larger"
-            aria-label="Increase caption font size"
-          >+ Larger</button>
-          <button
-            type="button"
-            id="btn-font-reset"
-            class="btn"
-            data-base-label="Auto Size"
-            aria-label="Reset caption font size to YouTube default"
-          >Auto Size</button>
-        </div>
-        <p id="font-bounds-note" class="body-text" aria-live="polite">
-          Range: 14 px (readability min) – 48 px (frame max).
-        </p>
       </div>
     </section>
 
@@ -207,22 +258,6 @@
             aria-pressed="false"
           >Dark mode</button>
         </div>
-      </div>
-
-      <div class="control-card">
-        <div class="control-row">
-          <span class="control-label">On-Player Quick Controls</span>
-          <button
-            type="button"
-            id="btn-toggle-quick-controls"
-            class="btn"
-            data-base-label="Enabled"
-            aria-pressed="true"
-          >Enabled</button>
-        </div>
-        <p class="body-text">
-          Shows a compact quick-control strip inside the YouTube player for fullscreen font sizing and rounded background toggling.
-        </p>
       </div>
 
       <div class="control-card">
@@ -270,14 +305,14 @@
         <details class="help-item" data-help-title="About">
           <summary class="help-summary">About</summary>
           <p class="body-text">
-            MargoTint v0.1.0 is a local-first Chrome Manifest V3 extension for customizing YouTube caption outlines, rounded backgrounds, and frame-safe font sizes.
+            MargoTint v0.1.0 is a local-first Chrome Manifest V3 extension for customizing YouTube caption outlines, resizable rounded backgrounds, typography, and frame-safe font sizes.
           </p>
         </details>
 
         <details class="help-item" data-help-title="Features and Usage guide">
           <summary class="help-summary">Features and Usage guide</summary>
           <p class="body-text">
-            Open any YouTube video with captions enabled, then use MargoTint to adjust outline thickness, outline colour, rounded background rectangle visibility, and font size within safe frame and readability limits.
+            Open any YouTube video with captions enabled, then use MargoTint to customize Background &amp; Box (including drag-to-resize box borders), Font &amp; Size, and Outline &amp; Edge (including Outline None, thickness, and colour).
           </p>
         </details>
 

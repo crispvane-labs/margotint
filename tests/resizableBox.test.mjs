@@ -17,16 +17,30 @@ function loadResizableBox() {
   return sandbox.__MARGOTINT__.resizableBox;
 }
 
-test('EDGE_CURSORS exposes double-headed arrow pointers on all 8 box borders/corners', () => {
-  const { EDGE_CURSORS } = loadResizableBox();
+test('EDGE_CURSORS uses double-headed arrows on 4 borders and hand grab pointer on 4 corners', () => {
+  const { EDGE_CURSORS, computeResizedBox, DEFAULT_BOX } = loadResizableBox();
   assert.equal(EDGE_CURSORS.n, 'ns-resize');
   assert.equal(EDGE_CURSORS.s, 'ns-resize');
   assert.equal(EDGE_CURSORS.e, 'ew-resize');
   assert.equal(EDGE_CURSORS.w, 'ew-resize');
-  assert.equal(EDGE_CURSORS.nw, 'nwse-resize');
-  assert.equal(EDGE_CURSORS.se, 'nwse-resize');
-  assert.equal(EDGE_CURSORS.ne, 'nesw-resize');
-  assert.equal(EDGE_CURSORS.sw, 'nesw-resize');
+  assert.equal(EDGE_CURSORS.nw, 'grab');
+  assert.equal(EDGE_CURSORS.se, 'grab');
+  assert.equal(EDGE_CURSORS.ne, 'grab');
+  assert.equal(EDGE_CURSORS.sw, 'grab');
+
+  // Dragging any corner repositions the box while preserving widthPct and heightPct
+  const moved = computeResizedBox(DEFAULT_BOX, 'nw', 100, -100, 1000, 500);
+  assert.equal(moved.widthPct, DEFAULT_BOX.widthPct);
+  assert.equal(moved.heightPct, DEFAULT_BOX.heightPct);
+  assert.equal(moved.leftPct, 0.25);
+  assert.equal(moved.topPct, 0.52);
+
+  // Dragging corner past video frame clamps strictly inside [0, 1 - size]
+  const clamped = computeResizedBox(DEFAULT_BOX, 'se', 999, 999, 1000, 500);
+  assert.equal(clamped.widthPct, DEFAULT_BOX.widthPct);
+  assert.equal(clamped.heightPct, DEFAULT_BOX.heightPct);
+  assert.equal(clamped.leftPct, 0.3);
+  assert.equal(clamped.topPct, 0.78);
 });
 
 test('computeResizedBox strictly clamps dragged edges inside current YouTube video frame', () => {
@@ -65,17 +79,69 @@ test('computeResizedBox enforces minimum readable box dimensions when shrinking'
   assert.equal(shrunkH.heightPct, 0.088);
 });
 
-test('binarySearchFontSize finds exact largest font size that fills 100% of the box', () => {
-  const { binarySearchFontSize } = loadResizableBox();
-  // Simulate text fitting for any size <= 47px
-  const best = binarySearchFontSize(10, 200, (px) => px <= 47);
-  assert.equal(best, 47);
+test('computeBoxMaxFontSizePx derives steady max font size strictly from box pixel dimensions', () => {
+  const { computeBoxMaxFontSizePx } = loadResizableBox();
 
-  // If even minPx overflows, safely returns minPx
-  const floor = binarySearchFontSize(10, 200, () => false);
-  assert.equal(floor, 10);
+  // Normal box (600x110) with 28x16 padding -> steady 42px
+  assert.equal(computeBoxMaxFontSizePx(600, 110), 42);
 
-  // If everything fits, returns maxPx
-  const ceiling = binarySearchFontSize(10, 88, () => true);
-  assert.equal(ceiling, 88);
+  // Larger box (800x260) -> larger steady font size (64px)
+  assert.equal(computeBoxMaxFontSizePx(800, 260), 64);
+
+  // Tiny box enforces 10px floor
+  assert.equal(computeBoxMaxFontSizePx(140, 44), 10);
+
+  // Invalid dimensions fall back safely to 36px
+  assert.equal(computeBoxMaxFontSizePx(0, 0), 36);
+});
+
+test('extractNewWords isolates newly spoken words across rolling YouTube captions', () => {
+  const { extractNewWords } = loadResizableBox();
+
+  assert.deepEqual([...extractNewWords('', 'So this is my')], ['So', 'this', 'is', 'my']);
+  assert.deepEqual([...extractNewWords('So this is my', 'So this is my home lab')], ['home', 'lab']);
+  assert.deepEqual(
+    [...extractNewWords('So this is my home lab', 'home lab server setup')],
+    ['server', 'setup']
+  );
+  assert.deepEqual([...extractNewWords('same text', 'same text')], []);
+  assert.deepEqual([...extractNewWords('old sentence', 'brand new cue')], ['brand', 'new', 'cue']);
+});
+
+test('appendWordsWithPageTurn deletes all text and restarts at top-left when box overflows', () => {
+  const { appendWordsWithPageTurn } = loadResizableBox();
+
+  // Simulate a box that holds at most 18 characters before overflowing
+  const fits = (text) => text.length <= 18;
+
+  let page = appendWordsWithPageTurn([], ['So', 'this', 'is', 'my', 'home'], fits);
+  assert.deepEqual([...page], ['So', 'this', 'is', 'my', 'home']); // 18 chars -> fits
+
+  // Adding 'lab' exceeds 18 chars -> clears all previous text and starts fresh with ['lab']
+  page = appendWordsWithPageTurn(page, ['lab', 'server'], fits);
+  assert.deepEqual([...page], ['lab', 'server']);
+});
+
+test('isPointInsideBox and isPlayerFullscreen control dotted border auto-hide', () => {
+  const { isPointInsideBox, isPlayerFullscreen, DEFAULT_BOX } = loadResizableBox();
+  const fakePlayer = {
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 1000, height: 500 }),
+    classList: { contains: (cls) => cls === 'ytp-fullscreen' }
+  };
+
+  // Inside default box (left: 150..850, top: 360..470)
+  assert.equal(isPointInsideBox(500, 400, fakePlayer, DEFAULT_BOX), true);
+  // Outside default box (top-left corner of player)
+  assert.equal(isPointInsideBox(20, 20, fakePlayer, DEFAULT_BOX), false);
+
+  // Fullscreen detected via class or document.fullscreenElement
+  assert.equal(isPlayerFullscreen({}, fakePlayer), true);
+  assert.equal(
+    isPlayerFullscreen({ fullscreenElement: {} }, { classList: { contains: () => false } }),
+    true
+  );
+  assert.equal(
+    isPlayerFullscreen({ fullscreenElement: null }, { classList: { contains: () => false } }),
+    false
+  );
 });

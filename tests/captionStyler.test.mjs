@@ -109,7 +109,7 @@ test('captionStyler rejects malicious CSS injection strings and cleans up when d
     outlineColor: 'red; } body { display: none'
   });
 
-  assert.equal(res.outlineThicknessPx, 6);
+  assert.equal(res.outlineThicknessPx, 18);
   assert.equal(res.outlineColor, '#000000');
 
   captionStyler.applyCaptionSettings(doc, { enabled: false });
@@ -174,4 +174,80 @@ test('captionStyler clamps custom font size to frame max and readability floor a
   assert.equal(reset.effectiveFontSizePx, null);
   assert.equal(doc.documentElement.getAttribute('data-margotint-fontsize'), null);
   assert.equal(doc.documentElement.style.getPropertyValue('--mt-font-size'), '');
+});
+
+test('captionStyler applies unified built-in options and toggles maxFontSizeToBox cleanly', () => {
+  const { captionStyler } = loadContentStyler();
+  const doc = createFakeDocument();
+
+  const res = captionStyler.applyCaptionSettings(
+    doc,
+    {
+      enabled: true,
+      roundedBackgroundEnabled: true,
+      maxFontSizeToBox: true,
+      fontFamily: 'small-caps',
+      fontColor: '#FFFF00',
+      fontOpacityPct: 75,
+      backgroundColor: '#0000FF',
+      backgroundOpacityPct: 50,
+      windowColor: '#FF0000',
+      windowOpacityPct: 25,
+      characterEdgeStyle: 'drop-shadow',
+      outlineEnabled: false,
+      outlineThicknessPx: 14.5
+    },
+    { maxFontSizePx: 60 }
+  );
+
+  assert.equal(res.fontFamily, 'small-caps');
+  assert.equal(res.maxFontSizeToBox, true);
+  assert.equal(res.outlineEnabled, false);
+  assert.equal(res.outlineThicknessPx, 14.5);
+  assert.equal(doc.documentElement.getAttribute('data-margotint-box-max'), 'true');
+  assert.equal(doc.documentElement.getAttribute('data-margotint-outline'), 'false');
+  assert.equal(doc.documentElement.style.getPropertyValue('--mt-font-variant'), 'small-caps');
+  assert.equal(doc.documentElement.style.getPropertyValue('--mt-font-color'), 'rgba(255, 255, 0, 0.75)');
+  assert.equal(doc.documentElement.style.getPropertyValue('--mt-bg-color'), 'rgba(0, 0, 255, 0.5)');
+  assert.equal(doc.documentElement.style.getPropertyValue('--mt-window-bg'), 'rgba(255, 0, 0, 0.25)');
+  assert.match(doc.documentElement.style.getPropertyValue('--mt-edge-shadow'), /0\.08em 0\.10em/);
+  assert.match(doc.documentElement.style.getPropertyValue('--mt-edge-filter'), /drop-shadow/);
+});
+
+test('background opacity 0% to 100% updates --mt-bg-color cleanly and refreshes stale style tags', () => {
+  const { selectors, captionStyler } = loadContentStyler();
+  const doc = createFakeDocument();
+
+  const stale = doc.createElement('style');
+  stale.id = selectors.STYLE_ELEMENT_ID;
+  stale.textContent = '/* stale css */';
+  doc.head.appendChild(stale);
+
+  for (const [pct, expectedAlpha] of [
+    [0, '0'],
+    [25, '0.25'],
+    [50, '0.5'],
+    [75, '0.75'],
+    [100, '1']
+  ]) {
+    captionStyler.applyCaptionSettings(doc, {
+      enabled: true,
+      roundedBackgroundEnabled: true,
+      backgroundColor: '#000000',
+      backgroundOpacityPct: pct
+    });
+    assert.equal(
+      doc.documentElement.style.getPropertyValue('--mt-bg-color'),
+      `rgba(0, 0, 0, ${expectedAlpha})`
+    );
+  }
+
+  const refreshed = doc.getElementById(selectors.STYLE_ELEMENT_ID);
+  assert.doesNotMatch(refreshed.textContent, /stale css/);
+  assert.match(refreshed.textContent, /var\(--mt-bg-color/);
+  assert.match(refreshed.textContent, /\.ytp-caption-window-container/);
+
+  const customIdx = refreshed.textContent.indexOf('data-margotint-fontsize="custom"');
+  const boxOnIdx = refreshed.textContent.indexOf('data-margotint-bg="on"');
+  assert.ok(customIdx >= 0 && boxOnIdx > customIdx);
 });

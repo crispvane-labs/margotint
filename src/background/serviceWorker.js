@@ -19,8 +19,15 @@ chrome.runtime.onInstalled.addListener(async () => {
 chrome.commands?.onCommand.addListener(async (command) => {
   const current = await loadSettings();
   if (command === 'toggle-rounded-background') {
+    const nextBgOn = !current.roundedBackgroundEnabled;
+    const currentOpacity = current.backgroundOpacityPct ?? 75;
     await saveSettings({
-      roundedBackgroundEnabled: !current.roundedBackgroundEnabled
+      roundedBackgroundEnabled: nextBgOn,
+      backgroundOpacityPct: nextBgOn
+        ? currentOpacity === 0
+          ? 75
+          : currentOpacity
+        : 0
     });
     return;
   }
@@ -36,6 +43,6 @@ chrome.commands?.onCommand.addListener(async (command) => {
       LIMITS.MAX_FONT_SIZE_PX,
       Math.max(LIMITS.MIN_FONT_SIZE_PX, base + delta)
     );
-    await saveSettings({ fontSizePx: nextSize });
+    await saveSettings({ fontSizePx: nextSize, maxFontSizeToBox: false });
   }
 });

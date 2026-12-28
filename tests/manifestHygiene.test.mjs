@@ -38,4 +38,12 @@ test('popup.html omits prohibited Help items and sorts Help items alphabetically
   );
   const sorted = [...titles].sort((a, b) => a.localeCompare(b));
   assert.deepEqual(titles, sorted);
+
+  // Separate YouTube Default Captions Settings section must be removed
+  assert.equal(/YouTube Default Captions Settings/i.test(html), false);
+
+  // Font Size uses numeric-only "Enter px" textbox instead of 3 buttons
+  assert.match(html, /id="font-size-input"/);
+  assert.match(html, /placeholder="Enter px"/);
+  assert.equal(/id="btn-font-decrease"/.test(html), false);
 });
